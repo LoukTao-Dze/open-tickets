@@ -4,8 +4,18 @@ import { authGuard } from './guards/auth.guard';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   {
+    path: 'login/activate/:token',
+    loadComponent: () => import('./pages/login/login.component').then((m) => m.LoginComponent),
+  },
+  {
     path: 'login',
     loadComponent: () => import('./pages/login/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    path: 'profile',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/profile/profile.component').then((m) => m.ProfileComponent),
   },
   {
     path: 'kanban',
@@ -27,8 +37,7 @@ export const routes: Routes = [
   {
     path: 'scenes',
     canActivate: [authGuard],
-    loadComponent: () =>
-      import('./pages/scenes/scenes.component').then((m) => m.ScenesComponent),
+    loadComponent: () => import('./pages/scenes/scenes.component').then((m) => m.ScenesComponent),
   },
   {
     path: 'workspace',

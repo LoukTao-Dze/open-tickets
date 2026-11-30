@@ -1,0 +1,162 @@
+@reference '../../../tailwind.css';
+
+:host {
+  display: block;
+}
+
+.profile-page {
+  @apply mx-auto max-w-6xl space-y-lg p-lg text-on-surface lg:p-xl;
+}
+
+.profile-heading h1 {
+  @apply text-headline-lg font-headline-lg font-bold tracking-tight;
+}
+
+.profile-heading > div > p:last-child {
+  @apply mt-xs text-body-sm text-on-surface-variant;
+}
+
+.back-button {
+  @apply mb-md gap-xs;
+}
+
+.eyebrow {
+  @apply mb-xs text-body-sm font-semibold text-primary;
+}
+
+.profile-layout {
+  @apply grid grid-cols-1 items-start gap-lg lg:grid-cols-[minmax(14rem,0.72fr)_minmax(0,1.8fr)];
+}
+
+.identity-panel,
+.profile-form {
+  @apply rounded-xl border border-outline-variant bg-surface-container p-lg;
+}
+
+.identity-panel {
+  @apply flex flex-col items-start;
+}
+
+.avatar {
+  @apply flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-outline-variant bg-surface-container-lowest text-primary;
+  font-size: 30px;
+}
+
+.avatar img {
+  @apply h-full w-full object-cover;
+}
+
+.identity-panel h2 {
+  @apply mt-md break-words text-headline-md font-headline-md font-bold;
+}
+
+.identity-username {
+  @apply mt-xs text-body-sm text-on-surface-variant;
+}
+
+.role-badge {
+  @apply mt-md rounded-md border border-outline-variant bg-surface-container-highest px-sm py-xs text-body-sm text-on-surface-variant;
+}
+
+.identity-note,
+.form-heading p,
+.field-hint {
+  @apply text-body-sm text-on-surface-variant;
+}
+
+.identity-note {
+  @apply mt-lg;
+}
+
+.form-heading {
+  @apply border-b border-outline-variant pb-md;
+}
+
+.form-heading h2 {
+  @apply text-headline-md font-headline-md font-bold;
+}
+
+.form-heading p {
+  @apply mt-xs;
+}
+
+.fields {
+  @apply grid grid-cols-1 gap-md py-lg sm:grid-cols-2;
+}
+
+.fields label {
+  @apply flex flex-col gap-xs text-body-sm font-semibold;
+}
+
+.fields input {
+  @apply min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-sm text-body-sm text-on-surface outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60;
+}
+
+.fields input::placeholder {
+  @apply text-on-surface-variant;
+}
+
+.wide-field {
+  @apply sm:col-span-2;
+}
+
+.field-hint {
+  @apply font-normal;
+}
+
+.form-actions {
+  @apply flex justify-end gap-sm border-t border-outline-variant pt-md;
+}
+
+.primary-button,
+.secondary-button {
+  @apply inline-flex min-h-11 items-center justify-center rounded-lg border px-md py-sm text-body-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.primary-button {
+  @apply border-primary-container bg-primary-container text-on-primary-container hover:brightness-110;
+}
+
+.secondary-button {
+  @apply border-outline-variant text-on-surface hover:bg-surface-container-highest;
+}
+
+.form-error,
+.error-state {
+  @apply text-body-sm text-error;
+}
+
+.form-success {
+  @apply text-body-sm text-primary;
+}
+
+.page-state {
+  @apply rounded-xl border border-outline-variant bg-surface-container p-lg text-body-sm text-on-surface-variant;
+}
+
+.error-state {
+  @apply border-error/40;
+}
+
+.error-state button {
+  @apply mt-sm;
+}
+
+@media (max-width: 640px) {
+  .profile-page {
+    @apply p-md;
+  }
+
+  .identity-panel,
+  .profile-form {
+    @apply p-md;
+  }
+
+  .form-actions {
+    @apply flex-col-reverse;
+  }
+
+  .form-actions button {
+    @apply w-full;
+  }
+}

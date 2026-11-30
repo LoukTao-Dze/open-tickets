@@ -79,7 +79,7 @@
 
 .method-switch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 5px;
   padding: 5px;
   border: 1px solid #414752;
@@ -152,6 +152,19 @@
   font-weight: 600;
 }
 
+.method-panel form label:not(:first-child) {
+  margin-top: 16px;
+}
+
+.change-user {
+  margin-top: 14px;
+  border: 0;
+  background: transparent;
+  color: #a2c9ff;
+  cursor: pointer;
+  font: inherit;
+}
+
 .token-input-wrap {
   display: flex;
   min-height: 48px;
@@ -208,6 +221,11 @@
 .token-submit:hover {
   border-color: #d3e4ff;
   background: #d3e4ff;
+}
+
+.token-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .preview-note {

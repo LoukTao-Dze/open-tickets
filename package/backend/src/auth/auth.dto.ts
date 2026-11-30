@@ -36,6 +36,7 @@ export enum EnumUserRole {
 export enum EnumAuthProvider {
   TOKEN = 'token',
   BYPASS = 'bypass',
+  PASSWORD = 'password',
 }
 
 export class TokenLoginDto {

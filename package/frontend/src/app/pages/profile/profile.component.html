@@ -1,0 +1,109 @@
+<section class="profile-page" aria-labelledby="profile-heading">
+  <header class="profile-heading">
+    <div>
+      <button type="button" class="secondary-button back-button" (click)="goBack()">
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        Back
+      </button>
+      <p class="eyebrow">Account</p>
+      <h1 id="profile-heading">Your profile</h1>
+      <p>Update the details your teammates see.</p>
+    </div>
+  </header>
+
+  @if (loading) {
+    <p class="page-state" role="status">Loading your profile...</p>
+  } @else if (loadError) {
+    <div class="page-state error-state" role="alert">
+      <p>{{ loadError }}</p>
+      <button type="button" class="secondary-button" (click)="loadProfile()">Try again</button>
+    </div>
+  } @else if (profile; as currentProfile) {
+    <div class="profile-layout">
+      <aside class="identity-panel" aria-label="Account identity">
+        <div class="avatar">
+          @if (currentProfile.image_url) {
+            <img [src]="currentProfile.image_url" alt="" referrerpolicy="no-referrer" />
+          } @else {
+            <span class="material-symbols-outlined" aria-hidden="true">person</span>
+          }
+        </div>
+        <h2>{{ currentProfile.display_name || currentProfile.username }}</h2>
+        <p class="identity-username">{{ currentProfile.username }}</p>
+        <span class="role-badge">{{ currentProfile.role }}</span>
+        <p class="identity-note">Username and role are managed by your administrator.</p>
+      </aside>
+
+      <form class="profile-form" (ngSubmit)="save()" #profileForm="ngForm">
+        <div class="form-heading">
+          <div>
+            <h2>Personal details</h2>
+            <p>Only you can change these details.</p>
+          </div>
+        </div>
+
+        <div class="fields">
+          <label>
+            First name
+            <input
+              name="firstName"
+              [(ngModel)]="form.firstName"
+              maxlength="100"
+              autocomplete="given-name"
+              [disabled]="saving"
+            />
+          </label>
+          <label>
+            Last name
+            <input
+              name="lastName"
+              [(ngModel)]="form.lastName"
+              maxlength="100"
+              autocomplete="family-name"
+              [disabled]="saving"
+            />
+          </label>
+          <label class="wide-field">
+            Display name
+            <input
+              name="displayName"
+              [(ngModel)]="form.displayName"
+              maxlength="100"
+              autocomplete="nickname"
+              [disabled]="saving"
+            />
+            <span class="field-hint">Shown in your account and to teammates.</span>
+          </label>
+          <label class="wide-field">
+            Photo URL
+            <input
+              name="imageUrl"
+              [(ngModel)]="form.imageUrl"
+              type="url"
+              maxlength="2048"
+              placeholder="https://"
+              [disabled]="saving"
+            />
+            <span class="field-hint">Use a secure https:// image address.</span>
+          </label>
+        </div>
+
+        @if (saveError) {
+          <p class="form-error" role="alert">{{ saveError }}</p>
+        }
+        @if (saved) {
+          <p class="form-success" role="status">Profile saved.</p>
+        }
+
+        <div class="form-actions">
+          <button type="button" class="secondary-button" (click)="resetForm()" [disabled]="saving">
+            Cancel
+          </button>
+          <button type="submit" class="primary-button" [disabled]="profileForm.invalid || saving">
+            {{ saving ? 'Saving...' : 'Save changes' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+</section>

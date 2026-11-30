@@ -1,0 +1,116 @@
+<section class="users" aria-labelledby="users-heading">
+  <div class="heading">
+    <div>
+      <h2 id="users-heading">Users</h2>
+      <p>Manage accounts and assign roles.</p>
+    </div>
+    @if (!isEditing) {
+      <button type="button" class="primary" (click)="add()">Add user</button>
+    }
+  </div>
+  @if (error) {
+    <p class="error" role="alert">
+      {{ error }}
+      @if (loadFailed) {
+        <button type="button" (click)="load()">Retry loading</button>
+      }
+    </p>
+  }
+  @if (activationLink) {
+    <div class="activation" role="status">
+      <label for="activation-link"
+        >Send this one-time link privately. It expires in 24 hours.</label
+      >
+      <input
+        #linkInput
+        id="activation-link"
+        readonly
+        [value]="activationLink"
+        (focus)="linkInput.select()"
+      />
+    </div>
+  }
+  @if (isEditing) {
+    <form (ngSubmit)="save()" #userForm="ngForm">
+      <h3>{{ editingId ? 'Edit user' : 'Add user' }}</h3>
+      <div class="fields">
+        <label
+          >Username
+          <input
+            name="username"
+            [(ngModel)]="form.username"
+            required
+            minlength="2"
+            maxlength="64"
+            pattern="[a-zA-Z0-9._\-]+"
+            autocomplete="off"
+        /></label>
+        <label
+          >Role
+          <select name="role" [(ngModel)]="form.role" required>
+            <option value="">Choose a role</option>
+            @for (role of roles; track role.id) {
+              <option [value]="role.id">{{ role.label }}</option>
+            }
+          </select></label
+        >
+        <label
+          >First name (optional)
+          <input name="firstName" [(ngModel)]="form.firstName" maxlength="100"
+        /></label>
+        <label
+          >Last name (optional) <input name="lastName" [(ngModel)]="form.lastName" maxlength="100"
+        /></label>
+        <label
+          >Display name (optional)
+          <input name="displayName" [(ngModel)]="form.displayName" maxlength="100"
+        /></label>
+        <label
+          >Image URL (optional)
+          <input
+            name="imageUrl"
+            [(ngModel)]="form.imageUrl"
+            type="url"
+            maxlength="2048"
+            placeholder="https://"
+        /></label>
+      </div>
+      <div class="actions">
+        <button type="button" (click)="isEditing = false">Cancel</button
+        ><button class="primary" type="submit" [disabled]="userForm.invalid || busy">
+          Save user
+        </button>
+      </div>
+    </form>
+  } @else if (loading) {
+    <p role="status">Loading users…</p>
+  } @else if (!loadFailed && !users.length) {
+    <p>No users yet. Add a user to grant access.</p>
+  } @else if (!loadFailed) {
+    <ul class="user-list">
+      @for (user of users; track user.id) {
+        <li>
+          <div class="identity">
+            @if (user.image_url) {
+              <img [src]="user.image_url" alt="" referrerpolicy="no-referrer" />
+            }
+            <div>
+              <strong>{{ user.display_name || user.username }}</strong>
+              <p>
+                {{ user.username }} · {{ user.role
+                }}{{ user.needsActivation ? ' · Not activated' : '' }}
+              </p>
+            </div>
+          </div>
+          <div class="actions">
+            @if (user.needsActivation) {
+              <button type="button" (click)="createLink(user)">Activation link</button>
+            }
+            <button type="button" (click)="edit(user)">Edit</button>
+            <button type="button" (click)="remove(user)">Delete</button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

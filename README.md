@@ -70,6 +70,24 @@ npm run build   # builds backend and frontend
 npm test        # runs backend and frontend test suites
 ```
 
+### Managed user accounts
+
+Apply `package/backend/src/supabase/migrations/034_managed_users.sql` after the
+role-permissions migrations. An admin can add users in **Roles and access →
+Users** with a username and role; names and an HTTPS image URL are optional.
+Create an activation link for each new user and share it privately over a
+trusted channel. The link expires after 24 hours, works once, and issuing a new
+link invalidates the previous one. Users choose a password of at least 12
+characters using the link, then sign in with their username and password.
+Reassign users before deleting a role. Deleting a user or changing their role
+takes effect on their next authenticated request.
+
+Activation URLs are credentials: serve the application over HTTPS, never put
+them in public messages, and configure web/proxy logs not to record the
+`/login/activate/` path. Username lookup reveals whether an account exists and
+whether it needs activation; requests are rate limited. Existing access-token
+and bypass login methods remain available and do not require a managed account.
+
 ## Running with Docker
 
 ```bash

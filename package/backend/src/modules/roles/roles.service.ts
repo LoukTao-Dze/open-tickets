@@ -130,6 +130,9 @@ export class RolesService {
       .eq('role', role)
       .select('role');
     if (error) {
+      if (error.code === '23503') {
+        throw new ConflictException('Reassign users before deleting this role');
+      }
       throw this.persistenceError('delete', error);
     }
     if (!data?.length) {

@@ -1,12 +1,12 @@
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, switchMap } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { LoadingService } from '../../services/loading.service';
 
-type LoginMethod = 'google' | 'token';
+type LoginMethod = 'google' | 'token' | 'username';
 
 @Component({
   selector: 'app-login',
@@ -20,16 +20,102 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly loading = inject(LoadingService);
+  private readonly route = inject(ActivatedRoute);
 
   selectedMethod: LoginMethod = 'google';
+  activationToken = this.route.snapshot.paramMap.get('token');
+  username = '';
+  usernameChecked = false;
+  needsActivation = false;
   isTokenVisible = false;
+  isPasswordVisible = false;
+  isNewPasswordVisible = false;
+  isConfirmPasswordVisible = false;
   statusMessage = '';
   isSubmitting = false;
 
-  constructor() {}
+  constructor() {
+    if (this.activationToken) {
+      // Remove the one-time secret from the address bar and browser history.
+      window.history.replaceState(window.history.state, '', '/login');
+    }
+  }
+
+  checkUsername(input: HTMLInputElement, event: SubmitEvent): void {
+    event.preventDefault();
+    if (this.isSubmitting) return;
+    this.isSubmitting = true;
+    this.statusMessage = '';
+    this.username = input.value.trim();
+    this.auth.usernameStatus(this.username).subscribe({
+      next: (status) => {
+        this.isSubmitting = false;
+        this.usernameChecked = status.exists;
+        this.needsActivation = status.needsActivation;
+        if (!status.exists) this.statusMessage = 'Username not found.';
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.isSubmitting = false;
+        this.statusMessage = 'Could not check username. Check it and try again.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  submitPassword(input: HTMLInputElement, event: SubmitEvent): void {
+    event.preventDefault();
+    if (this.isSubmitting) return;
+    this.isSubmitting = true;
+    this.statusMessage = '';
+    this.auth
+      .loginWithPassword(this.username, input.value)
+      .pipe(switchMap(() => this.auth.getSession()))
+      .subscribe({
+        next: () => {
+          input.value = '';
+          void this.router.navigateByUrl('/workspace');
+        },
+        error: () => {
+          input.value = '';
+          this.isSubmitting = false;
+          this.statusMessage = 'Could not sign in. Check your username and password and try again.';
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  activate(input: HTMLInputElement, confirmation: HTMLInputElement, event: SubmitEvent): void {
+    event.preventDefault();
+    if (this.isSubmitting || !this.activationToken) return;
+    if (input.value !== confirmation.value) {
+      this.statusMessage = 'Passwords do not match.';
+      return;
+    }
+    this.isSubmitting = true;
+    this.auth.activate(this.activationToken, input.value).subscribe({
+      next: () => {
+        input.value = '';
+        confirmation.value = '';
+        this.activationToken = null;
+        this.selectedMethod = 'username';
+        this.statusMessage = 'Password set. Sign in with your username.';
+        this.isSubmitting = false;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        input.value = '';
+        confirmation.value = '';
+        this.statusMessage = 'Could not set password. Check the link and try again.';
+        this.isSubmitting = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
 
   selectMethod(method: LoginMethod): void {
     this.selectedMethod = method;
+    this.isPasswordVisible = false;
     this.statusMessage = '';
   }
 

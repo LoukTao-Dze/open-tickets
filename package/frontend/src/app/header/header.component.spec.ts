@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { AuthService, AuthSession } from '../services/auth.service';
+import { AuthProfile, AuthService, AuthSession } from '../services/auth.service';
 import { HeaderComponent } from './header.component';
 
 const ACCOUNT_SESSION: AuthSession = {
@@ -10,17 +11,34 @@ const ACCOUNT_SESSION: AuthSession = {
   expires_at: '2026-11-01T00:00:00Z',
 };
 
+const ACCOUNT_PROFILE: AuthProfile = {
+  user_id: 'account-1',
+  username: 'ticket-user',
+  role: 'guest',
+  first_name: 'Ticket',
+  last_name: 'User',
+  display_name: 'Ticket User',
+  image_url: null,
+};
+
 describe('HeaderComponent account options', () => {
   let fixture: ComponentFixture<HeaderComponent>;
   const auth = {
     cachedSession: ACCOUNT_SESSION as AuthSession | null,
+    profile: signal<AuthProfile | null>(null),
     getSession: vi.fn(),
+    getProfile: vi.fn(),
     logout: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.resetAllMocks();
     auth.cachedSession = ACCOUNT_SESSION;
+    auth.profile.set(null);
+    auth.getProfile.mockImplementation(() => {
+      auth.profile.set(ACCOUNT_PROFILE);
+      return of(ACCOUNT_PROFILE);
+    });
     auth.logout.mockReturnValue(of(undefined));
     await TestBed.configureTestingModule({
       imports: [HeaderComponent],
@@ -43,19 +61,42 @@ describe('HeaderComponent account options', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('reads the cached username and role without requesting a session', async () => {
+  it('shows the display name, username, and role without requesting a session', async () => {
     expect(auth.getSession).not.toHaveBeenCalled();
     await fixture.componentInstance.toggleProfile();
     fixture.detectChanges();
     const profile: HTMLElement = fixture.nativeElement.querySelector('#account-profile');
     expect(profile.hidden).toBe(false);
+    expect(profile.textContent).toContain(ACCOUNT_PROFILE.display_name);
     expect(profile.textContent).toContain(ACCOUNT_SESSION.user.username);
     expect(profile.textContent).toContain(ACCOUNT_SESSION.user.role);
+    expect(auth.getProfile).toHaveBeenCalledTimes(1);
+    expect(profile.querySelector('a[routerLink="/profile"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a[routerLink="/profile"]')).not.toBeNull();
     await fixture.componentInstance.toggleProfile();
     fixture.detectChanges();
     expect(profile.hidden).toBe(true);
     await fixture.componentInstance.toggleProfile();
     expect(auth.getSession).not.toHaveBeenCalled();
+  });
+
+  it('allows retrying when the account profile cannot be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    auth.getProfile.mockReturnValueOnce(throwError(() => new Error('Offline')));
+    await fixture.componentInstance.toggleProfile();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.accountError()).toContain('Unable to load display name');
+    expect(fixture.componentInstance.isLoadingProfile()).toBe(false);
+
+    await fixture.componentInstance.toggleProfile();
+    await fixture.componentInstance.toggleProfile();
+    fixture.detectChanges();
+    expect(auth.getProfile).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.accountError()).toBe('');
+    expect(fixture.nativeElement.querySelector('#account-profile').textContent).toContain(
+      ACCOUNT_PROFILE.display_name,
+    );
+    vi.restoreAllMocks();
   });
 
   it('shows a profile failure and allows retrying', async () => {

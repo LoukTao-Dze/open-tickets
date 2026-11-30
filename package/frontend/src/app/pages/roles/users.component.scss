@@ -1,0 +1,51 @@
+@reference '../../../tailwind.css';
+
+.users {
+  @apply bg-surface-container border border-outline-variant rounded-xl p-lg space-y-lg;
+}
+.heading,
+.actions,
+.identity {
+  @apply flex items-center justify-between gap-sm;
+}
+.heading h2 {
+  @apply text-headline-md font-bold;
+}
+.heading p,
+.user-list p {
+  @apply text-body-sm text-on-surface-variant;
+}
+button {
+  @apply px-md py-xs rounded-lg border border-outline-variant font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50;
+}
+button.primary {
+  @apply bg-primary text-on-primary border-primary;
+}
+.fields {
+  @apply grid grid-cols-1 sm:grid-cols-2 gap-md my-md;
+}
+label {
+  @apply flex flex-col gap-xs text-body-sm font-bold;
+}
+input,
+select {
+  @apply w-full px-md py-xs rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface outline-none focus-visible:ring-2 focus-visible:ring-primary;
+}
+.user-list {
+  @apply divide-y divide-outline-variant;
+}
+.user-list li {
+  @apply flex flex-wrap items-center justify-between gap-md py-md;
+}
+.identity {
+  @apply justify-start;
+}
+.identity img {
+  @apply w-10 h-10 rounded-full object-cover;
+}
+.activation {
+  @apply flex flex-col gap-sm;
+}
+.error {
+  @apply text-error text-body-sm;
+}

@@ -1,4 +1,8 @@
-import { INestApplication, ServiceUnavailableException } from '@nestjs/common';
+import {
+  INestApplication,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -9,6 +13,7 @@ import { AuthModule } from './auth.module';
 import { AuthService } from './auth.service';
 import { SessionStore } from './session-store';
 import { SupabaseService } from '../supabase/supabase.service';
+import { ManagedUserService } from './managed-user.service';
 import { configureDocsBodyParser } from '../modules/docs/docs-request.config';
 import {
   JWT_AUDIENCE,
@@ -47,6 +52,7 @@ describe('Token login HTTP flow', () => {
   };
   let app: INestApplication<Server>;
   let jwt: JwtService;
+  let users: ManagedUserService;
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
@@ -70,6 +76,7 @@ describe('Token login HTTP flow', () => {
       .compile();
     // ConfigService is normally global through AppModule.
     jwt = module.get<JwtService>(JwtService);
+    users = module.get<ManagedUserService>(ManagedUserService);
     app = module.createNestApplication<INestApplication<Server>>();
     app.setGlobalPrefix('api');
     configureDocsBodyParser(app);
@@ -108,6 +115,7 @@ describe('Token login HTTP flow', () => {
       auth_provider: 'bypass',
       role: 'guest',
     });
+
     expect(redis.setSession).toHaveBeenCalledWith(
       expect.stringMatching(/^auth:session:[a-f0-9]{64}$/),
       expect.not.stringContaining(token),
@@ -134,6 +142,132 @@ describe('Token login HTTP flow', () => {
       .set('Cookie', cookie.split(';')[0])
       .expect(200);
     expect(session.body).toEqual(response.body);
+  });
+
+  it('uses the current account role and rejects sessions after the account is removed', async () => {
+    const user = {
+      id: 'account-id',
+      username: 'member',
+      role: 'user',
+      password_hash: 'hash',
+    };
+    const authenticate = jest
+      .spyOn(users, 'authenticate')
+      .mockResolvedValue(user);
+    const current = jest
+      .spyOn(users, 'current')
+      .mockResolvedValue({ ...user, role: 'admin' });
+    try {
+      const login = await request(app.getHttpServer())
+        .post('/api/auth/login/password')
+        .send({ username: 'member', password: 'a long password' })
+        .expect(200);
+      const cookie = login.headers['set-cookie'][0].split(';')[0];
+      expect(login.body.user.role).toBe('user');
+      const session = await request(app.getHttpServer())
+        .get('/api/auth/session')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(session.body.user.role).toBe('admin');
+      current.mockRejectedValueOnce(new UnauthorizedException());
+      await request(app.getHttpServer())
+        .get('/api/auth/session')
+        .set('Cookie', cookie)
+        .expect(401);
+    } finally {
+      authenticate.mockRestore();
+      current.mockRestore();
+    }
+  });
+
+  it('rejects unauthenticated user management and malformed activation links', async () => {
+    await request(app.getHttpServer()).get('/api/users').expect(401);
+    await request(app.getHttpServer()).get('/api/auth/profile').expect(401);
+    await request(app.getHttpServer())
+      .put('/api/auth/profile')
+      .send({ displayName: 'No session' })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/users')
+      .send({ username: 'member', role: 'admin' })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/auth/activate')
+      .send({ token: 'bad-token', password: 'a long password' })
+      .expect(400);
+  });
+
+  it('loads and updates a profile using only the authenticated session identity', async () => {
+    const profile = {
+      user_id: 'role-guest',
+      username: 'role-guest',
+      role: 'guest',
+      first_name: 'Guest',
+      last_name: null,
+      display_name: 'Guest User',
+      image_url: null,
+    };
+    const readProfile = jest.spyOn(users, 'profile').mockResolvedValue(profile);
+    const updateProfile = jest
+      .spyOn(users, 'updateProfile')
+      .mockResolvedValue(profile);
+    try {
+      const login = await request(app.getHttpServer())
+        .post('/api/auth/login/token')
+        .send({ token: signToken() })
+        .expect(200);
+      const cookie = login.headers['set-cookie'][0].split(';')[0];
+
+      const response = await request(app.getHttpServer())
+        .get('/api/auth/profile')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(response.body).toEqual(profile);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(readProfile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user: expect.objectContaining({ user_id: 'mock-user' }) as object,
+        }),
+      );
+
+      await request(app.getHttpServer())
+        .put('/api/auth/profile')
+        .set('Cookie', cookie)
+        .send({ firstName: 'Guest', displayName: 'Guest User' })
+        .expect(200);
+      expect(updateProfile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user: expect.objectContaining({ user_id: 'mock-user' }) as object,
+        }),
+        { firstName: 'Guest', displayName: 'Guest User' },
+      );
+
+      await request(app.getHttpServer())
+        .put('/api/auth/profile')
+        .set('Cookie', cookie)
+        .send({ imageUrl: 'https://images.example/avatar.png' })
+        .expect(200);
+      expect(updateProfile).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          user: expect.objectContaining({ user_id: 'mock-user' }) as object,
+        }),
+        { imageUrl: 'https://images.example/avatar.png' },
+      );
+
+      await request(app.getHttpServer())
+        .put('/api/auth/profile')
+        .set('Cookie', cookie)
+        .send({ role: 'admin' })
+        .expect(400);
+      await request(app.getHttpServer())
+        .put('/api/auth/profile')
+        .set('Cookie', cookie)
+        .send({ imageUrl: 'http://images.example/avatar.png' })
+        .expect(400);
+    } finally {
+      readProfile.mockRestore();
+      updateProfile.mockRestore();
+    }
   });
 
   it('rotates session IDs and caps long-lived JWT sessions at one day', async () => {
@@ -270,6 +404,7 @@ describe('Token login HTTP flow', () => {
       jwt,
       redis,
       new ConfigService({ JWT_SECRET: secret }),
+      users,
     );
     await expect(auth.login('-bypass admin 7')).rejects.toThrow(
       'Invalid or expired access token',
@@ -295,6 +430,7 @@ describe('Token login HTTP flow', () => {
               JWT_SECRET: secret,
               OPEN_TICKET_BYPASS_SECRET: unsafeSecret,
             }),
+            users,
           ),
       ).toThrow('OPEN_TICKET_BYPASS_SECRET');
     },

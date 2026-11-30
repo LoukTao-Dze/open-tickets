@@ -9,7 +9,13 @@ import { LoginComponent } from './login.component';
 
 describe('LoginComponent', () => {
   const confirm = vi.fn(() => of(false));
-  const auth = { loginWithToken: vi.fn(), getSession: vi.fn() };
+  const auth = {
+    loginWithToken: vi.fn(),
+    getSession: vi.fn(),
+    usernameStatus: vi.fn(),
+    loginWithPassword: vi.fn(),
+    activate: vi.fn(),
+  };
   const session = {
     user: {
       user_id: 'mock-user',
@@ -151,13 +157,98 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.google-button')).toBeTruthy();
-    element.querySelectorAll<HTMLButtonElement>('.method-switch button')[1].click();
+    element.querySelectorAll<HTMLButtonElement>('.method-switch button')[2].click();
     fixture.detectChanges();
     const tokenInput = element.querySelector<HTMLInputElement>('#access-token');
     expect(tokenInput?.type).toBe('password');
     element.querySelector<HTMLButtonElement>('.visibility-button')?.click();
     fixture.detectChanges();
     expect(tokenInput?.type).toBe('text');
+  });
+
+  it('only offers sign-in for existing users and directs new users to activation', () => {
+    const component = TestBed.createComponent(LoginComponent).componentInstance;
+    auth.usernameStatus.mockReturnValueOnce(of({ exists: false, needsActivation: false }));
+    component.checkUsername(tokenInput('unknown'), submitEvent());
+    expect(component.usernameChecked).toBe(false);
+    expect(component.statusMessage).toContain('not found');
+    auth.usernameStatus.mockReturnValueOnce(of({ exists: true, needsActivation: true }));
+    component.checkUsername(tokenInput('new-user'), submitEvent());
+    expect(component.usernameChecked).toBe(true);
+    expect(component.needsActivation).toBe(true);
+  });
+
+  it('signs in with an existing user and verifies the session', () => {
+    const component = TestBed.createComponent(LoginComponent).componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    auth.loginWithPassword.mockReturnValue(of(session));
+    component.username = 'member';
+    const input = tokenInput('my long password');
+    component.submitPassword(input, submitEvent());
+    expect(auth.loginWithPassword).toHaveBeenCalledWith('member', 'my long password');
+    expect(auth.getSession).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith('/workspace');
+    expect(input.value).toBe('');
+  });
+
+  it('toggles login password visibility without clearing the password', () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.componentInstance.selectedMethod = 'username';
+    fixture.componentInstance.usernameChecked = true;
+    fixture.componentInstance.username = 'member';
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const password = element.querySelector<HTMLInputElement>('#password')!;
+    password.value = 'my password';
+
+    element.querySelector<HTMLButtonElement>('[aria-label="Show password"]')!.click();
+    fixture.detectChanges();
+    expect(password.type).toBe('text');
+    expect(password.value).toBe('my password');
+
+    element.querySelector<HTMLButtonElement>('[aria-label="Hide password"]')!.click();
+    fixture.detectChanges();
+    expect(password.type).toBe('password');
+    expect(password.value).toBe('my password');
+  });
+
+  it('sets a password only when confirmation matches', () => {
+    const component = TestBed.createComponent(LoginComponent).componentInstance;
+    component.activationToken = 'a'.repeat(32);
+    const password = tokenInput('a long password');
+    const confirmation = tokenInput('different password');
+    component.activate(password, confirmation, submitEvent());
+    expect(auth.activate).not.toHaveBeenCalled();
+    confirmation.value = password.value;
+    auth.activate.mockReturnValue(of(undefined));
+    component.activate(password, confirmation, submitEvent());
+    expect(auth.activate).toHaveBeenCalledWith('a'.repeat(32), 'a long password');
+    expect(component.activationToken).toBeNull();
+    expect(component.selectedMethod).toBe('username');
+  });
+
+  it('toggles new and confirmation password visibility independently', () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.componentInstance.activationToken = 'a'.repeat(32);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const password = element.querySelector<HTMLInputElement>('#new-password')!;
+    const confirmation = element.querySelector<HTMLInputElement>('#confirm-password')!;
+    password.value = 'new password';
+    confirmation.value = 'new password';
+
+    element.querySelector<HTMLButtonElement>('[aria-label="Show new password"]')!.click();
+    fixture.detectChanges();
+    expect(password.type).toBe('text');
+    expect(confirmation.type).toBe('password');
+    expect(password.value).toBe('new password');
+
+    element.querySelector<HTMLButtonElement>('[aria-label="Show confirmation password"]')!.click();
+    element.querySelector<HTMLButtonElement>('[aria-label="Hide new password"]')!.click();
+    fixture.detectChanges();
+    expect(password.type).toBe('password');
+    expect(confirmation.type).toBe('text');
+    expect(confirmation.value).toBe('new password');
   });
 
   it('shows a sign-in failed dialog for Google sign-in', () => {

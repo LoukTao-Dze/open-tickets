@@ -15,3 +15,55 @@
   outline: 2px solid #a2c9ff;
   outline-offset: 2px;
 }
+
+.account-details {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.account-detail {
+  display: grid;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.account-detail-label {
+  color: #8b919d;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+
+.account-display-name {
+  overflow-wrap: anywhere;
+  color: #dfe2eb;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.account-username {
+  display: inline-flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border-radius: 0.25rem;
+  background: #31353c;
+  padding: 0.125rem 0.375rem;
+  color: #c0c7d4;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.account-role {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgb(162 201 255 / 28%);
+  border-radius: 999px;
+  background: rgb(162 201 255 / 10%);
+  padding: 0.125rem 0.625rem;
+  color: #a2c9ff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-transform: capitalize;
+}

@@ -43,8 +43,8 @@
         class="account-trigger flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-highest"
         aria-label="Account options"
       >
-        @if (src) {
-          <img class="h-full w-full object-cover" alt="" [src]="src" />
+        @if (profile()?.image_url) {
+          <img class="h-full w-full object-cover" alt="" [src]="profile()?.image_url" />
         } @else {
           <span
             class="material-symbols-outlined flex h-full w-full items-center justify-center text-on-surface-variant"
@@ -75,20 +75,34 @@
           </span>
         </button>
         <div id="account-profile" [hidden]="!showProfile()" class="px-sm py-sm">
-          @if (session(); as profile) {
-            <dl class="flex flex-col gap-sm">
-              <div>
-                <dt class="font-bold text-on-surface-variant">Username :</dt>
-                <dd class="break-words text-xs">{{ profile.user.username }}</dd>
+          @if (session(); as account) {
+            <dl class="account-details">
+              <div class="account-detail">
+                <dt class="account-detail-label">Display name</dt>
+                <dd class="account-display-name">
+                  {{ profile()?.display_name || account.user.username }}
+                </dd>
               </div>
-              <div>
-                <dt class="font-bold text-on-surface-variant">Role :</dt>
-                <dd class="capitalize text-xs">{{ profile.user.role }}</dd>
+              <div class="account-detail">
+                <dt class="account-detail-label">Username</dt>
+                <dd><span class="account-username">{{ account.user.username }}</span></dd>
+              </div>
+              <div class="account-detail">
+                <dt class="account-detail-label">Role</dt>
+                <dd><span class="account-role">{{ account.user.role }}</span></dd>
               </div>
             </dl>
           }
         </div>
         <div class="my-xs border-t border-outline-variant"></div>
+        <a
+          class="account-action flex items-center gap-sm rounded-lg px-sm py-sm text-primary hover:bg-surface-container-highest"
+          routerLink="/profile"
+          (click)="closeAccountMenu()"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+          Edit profile
+        </a>
         <button
           type="button"
           class="account-action flex w-full items-center gap-sm rounded-lg px-sm py-sm text-left hover:bg-surface-container-highest disabled:cursor-wait disabled:opacity-60"

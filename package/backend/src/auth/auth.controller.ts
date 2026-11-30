@@ -5,8 +5,10 @@ import {
   Header,
   HttpCode,
   Post,
+  Put,
   Req,
   Res,
+  UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
@@ -17,6 +19,15 @@ import { TokenLoginDto } from './auth.dto';
 import { AuthService } from './auth.service';
 import { extractSessionId } from './session-cookie';
 import { validateRequestOrigin } from './request-origin';
+import {
+  ActivateUserDto,
+  ProfileUpdateDto,
+  UserPasswordDto,
+  UsernameDto,
+} from './managed-user.dto';
+import { ManagedUserService } from './managed-user.service';
+import { CurrentSession, SessionGuard } from './session.guard';
+import { AuthSession } from './auth.dto';
 
 @Controller('auth')
 @UsePipes(
@@ -30,7 +41,51 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly config: ConfigService,
+    private readonly users: ManagedUserService,
   ) {}
+
+  @Post('username/status')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async usernameStatus(@Body() body: UsernameDto, @Req() request: Request) {
+    validateRequestOrigin(request);
+    await this.auth.checkRateLimit(request.ip ?? 'unknown');
+    return this.users.status(body.username);
+  }
+
+  @Post('activate')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async activate(
+    @Body() body: ActivateUserDto,
+    @Req() request: Request,
+  ): Promise<void> {
+    validateRequestOrigin(request);
+    await this.auth.checkRateLimit(request.ip ?? 'unknown');
+    await this.users.activate(body.token, body.password);
+  }
+
+  @Post('login/password')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async loginPassword(
+    @Body() body: UserPasswordDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    validateRequestOrigin(request);
+    await this.auth.checkRateLimit(request.ip ?? 'unknown');
+    const login = await this.auth.loginWithPassword(
+      body.username,
+      body.password,
+    );
+    response.cookie(
+      SESSION_COOKIE,
+      login.sessionId,
+      this.cookieOptions(login.ttl),
+    );
+    return login.session;
+  }
 
   @Post('login/token')
   @HttpCode(200)
@@ -57,6 +112,25 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   async session(@Req() request: Request) {
     return this.auth.getSession(this.sessionId(request));
+  }
+
+  @Get('profile')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SessionGuard)
+  profile(@CurrentSession() session: AuthSession) {
+    return this.users.profile(session);
+  }
+
+  @Put('profile')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SessionGuard)
+  updateProfile(
+    @Body() body: ProfileUpdateDto,
+    @Req() request: Request,
+    @CurrentSession() session: AuthSession,
+  ) {
+    validateRequestOrigin(request);
+    return this.users.updateProfile(session, body);
   }
 
   @Post('logout')

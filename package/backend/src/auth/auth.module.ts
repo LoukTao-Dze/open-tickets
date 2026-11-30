@@ -10,6 +10,8 @@ import { AuthService } from './auth.service';
 import { DatabaseSessionService } from './database-session.service';
 import { RedisService } from './redis.service';
 import { SessionStore } from './session-store';
+import { ManagedUserService } from './managed-user.service';
+import { ManagedUsersController } from './managed-users.controller';
 
 // Redis stays the default; only an explicit USE_REDIS=false switches to the database.
 const sessionStoreProvider = {
@@ -26,8 +28,14 @@ const sessionStoreProvider = {
 
 @Module({
   imports: [JwtModule.register({}), SupabaseModule],
-  controllers: [AuthController],
-  providers: [AuthService, AdminGuard, SessionGuard, sessionStoreProvider],
+  controllers: [AuthController, ManagedUsersController],
+  providers: [
+    AuthService,
+    ManagedUserService,
+    AdminGuard,
+    SessionGuard,
+    sessionStoreProvider,
+  ],
   exports: [AuthService, AdminGuard, SessionGuard, SessionStore],
 })
 export class AuthModule {}

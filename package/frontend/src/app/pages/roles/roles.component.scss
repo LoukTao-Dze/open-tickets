@@ -25,6 +25,18 @@
   @apply text-body-sm text-on-surface-variant;
 }
 
+.page-tabs {
+  @apply flex gap-sm border-b border-outline-variant;
+}
+
+.page-tabs button {
+  @apply px-md py-sm text-on-surface-variant font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary;
+}
+
+.page-tabs button[aria-pressed='true'] {
+  @apply text-primary border-b-2 border-primary;
+}
+
 .notice {
   @apply flex items-center gap-sm px-md py-sm rounded-lg border border-tertiary/30 bg-tertiary/10 text-body-sm text-tertiary;
 }

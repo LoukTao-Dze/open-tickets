@@ -1,11 +1,21 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { AuthService, AuthSession } from './auth.service';
+import { AuthProfile, AuthService, AuthSession } from './auth.service';
 
 const SESSION: AuthSession = {
   user: { user_id: 'account-1', username: 'ticket-user', auth_provider: 'token', role: 'guest' },
   expires_at: '2099-01-01T00:00:00Z',
+};
+
+const PROFILE: AuthProfile = {
+  user_id: 'account-1',
+  username: 'ticket-user',
+  role: 'guest',
+  first_name: 'Ada',
+  last_name: 'Lovelace',
+  display_name: 'Ada',
+  image_url: null,
 };
 
 describe('AuthService', () => {
@@ -18,9 +28,7 @@ describe('AuthService', () => {
 
   it('sends JWT to the backend with credentials enabled', () => {
     TestBed.inject(AuthService).loginWithToken('signed-jwt').subscribe();
-    const request = TestBed.inject(HttpTestingController).expectOne(
-      '/api/auth/login/token',
-    );
+    const request = TestBed.inject(HttpTestingController).expectOne('/api/auth/login/token');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ token: 'signed-jwt' });
     expect(request.request.withCredentials).toBe(true);
@@ -29,9 +37,7 @@ describe('AuthService', () => {
 
   it('checks the HttpOnly cookie session with credentials enabled', () => {
     TestBed.inject(AuthService).getSession().subscribe();
-    const request = TestBed.inject(HttpTestingController).expectOne(
-      '/api/auth/session',
-    );
+    const request = TestBed.inject(HttpTestingController).expectOne('/api/auth/session');
     expect(request.request.method).toBe('GET');
     expect(request.request.withCredentials).toBe(true);
     request.flush({});
@@ -93,12 +99,39 @@ describe('AuthService', () => {
 
   it('logs out through the backend with credentials enabled', () => {
     TestBed.inject(AuthService).logout().subscribe();
-    const request = TestBed.inject(HttpTestingController).expectOne(
-      '/api/auth/logout',
-    );
+    const request = TestBed.inject(HttpTestingController).expectOne('/api/auth/logout');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({});
     expect(request.request.withCredentials).toBe(true);
     request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('loads and updates the signed-in profile with credentials enabled', () => {
+    const auth = TestBed.inject(AuthService);
+    const http = TestBed.inject(HttpTestingController);
+    auth.getProfile().subscribe();
+    const getRequest = http.expectOne('/api/auth/profile');
+    expect(getRequest.request.method).toBe('GET');
+    expect(getRequest.request.withCredentials).toBe(true);
+    getRequest.flush(PROFILE);
+    expect(auth.profile()).toEqual(PROFILE);
+
+    const update = {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      displayName: 'Ada',
+      imageUrl: null,
+    };
+    auth.updateProfile(update).subscribe();
+    const updateRequest = http.expectOne('/api/auth/profile');
+    expect(updateRequest.request.method).toBe('PUT');
+    expect(updateRequest.request.body).toEqual(update);
+    expect(updateRequest.request.withCredentials).toBe(true);
+    updateRequest.flush({ ...PROFILE, display_name: 'Ada Lovelace' });
+    expect(auth.profile()?.display_name).toBe('Ada Lovelace');
+
+    auth.logout().subscribe();
+    expect(auth.profile()).toBeNull();
+    http.expectOne('/api/auth/logout').flush(null);
   });
 });

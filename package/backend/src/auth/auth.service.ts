@@ -30,6 +30,7 @@ import {
   LoginClaims,
 } from './auth.dto';
 import { SessionStore } from './session-store';
+import { ManagedUserService } from './managed-user.service';
 
 @Injectable()
 export class AuthService {
@@ -41,6 +42,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly sessions: SessionStore,
     config: ConfigService,
+    private readonly users: ManagedUserService,
   ) {
     this.secret = config.getOrThrow<string>('JWT_SECRET');
     if (Buffer.byteLength(this.secret) < 32) {
@@ -180,6 +182,20 @@ export class AuthService {
     return this.createSession(claims, ttl);
   }
 
+  async loginWithPassword(username: string, password: string) {
+    const user = await this.users.authenticate(username, password);
+    return this.createSession(
+      {
+        sub: user.id,
+        username: user.username,
+        role: user.role,
+        auth_provider: EnumAuthProvider.PASSWORD,
+        exp: Math.floor(Date.now() / 1000) + SESSION_MAX_SECONDS,
+      },
+      SESSION_MAX_SECONDS,
+    );
+  }
+
   private async createSession(
     claims: LoginClaims,
     ttl: number,
@@ -215,6 +231,12 @@ export class AuthService {
     const session = this.parseSession(stored);
     if (Date.parse(session.expires_at) <= Date.now()) {
       throw new UnauthorizedException('Session expired or missing');
+    }
+    // Re-check the account on every request so deletion and role changes take effect.
+    if (session.user.auth_provider === EnumAuthProvider.PASSWORD) {
+      const user = await this.users.current(session.user.user_id);
+      session.user.username = user.username;
+      session.user.role = user.role;
     }
     return session;
   }

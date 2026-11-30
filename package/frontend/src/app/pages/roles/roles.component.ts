@@ -18,6 +18,7 @@ import {
 } from '../../services/role-permission.service';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
 import { MAIN_MENUS, MenuKey } from '../../shared/menu-access';
+import { UsersComponent } from './users.component';
 
 interface RoleDefinition {
   id: ManagedRole;
@@ -63,7 +64,7 @@ const ACCESS_OPTIONS: readonly AccessOption[] = [
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [LoadingOverlayComponent],
+  imports: [LoadingOverlayComponent, UsersComponent],
   templateUrl: './roles.component.html',
   styleUrl: './roles.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,6 +92,7 @@ export class RolesComponent implements OnInit {
   readonly permissionsLoadFailed = signal(false);
   // Deny by default: only a server-confirmed admin can change permissions.
   readonly isAdmin = signal(false);
+  readonly activeTab = signal<'roles' | 'users'>('roles');
   readonly selectedRoleId = signal<ManagedRole>('guest');
   readonly isSaving = signal(false);
   readonly saveStatus = signal<'idle' | 'saved' | 'failed'>('idle');
@@ -278,7 +280,11 @@ export class RolesComponent implements OnInit {
           },
           error: (error: unknown) => {
             console.error('Failed to delete role', error);
-            this.deleteError.set('Could not delete the role. Try again.');
+            this.deleteError.set(
+              error instanceof HttpErrorResponse && error.status === HTTP_CONFLICT
+                ? 'Reassign users before deleting this role.'
+                : 'Could not delete the role. Try again.',
+            );
             this.isDeleting.set(false);
           },
         });
