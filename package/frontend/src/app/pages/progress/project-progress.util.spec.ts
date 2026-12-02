@@ -34,6 +34,12 @@ describe('calculateProjectProgress', () => {
     expect(progress.percent).toBe(0);
   });
 
+  it('reports zero for custom lanes that have no tasks', () => {
+    const project = createProject('project');
+    const [progress] = calculateProjectProgress([project], [createColumn('on-hold', [])]);
+    expect(progress.counts['on-hold']).toBe(0);
+  });
+
   it('calculates the completed share for each project and reports empty projects as zero', () => {
     const firstProject = createProject('first');
     const secondProject = createProject('second');

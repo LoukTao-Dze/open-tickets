@@ -32,6 +32,14 @@
   @apply grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter;
 }
 
+.overview-heading {
+  grid-column: 1 / -1;
+}
+
+.kpi-grid {
+  @apply grid grid-cols-2 xl:grid-cols-4 gap-md;
+}
+
 .progress-card {
   @apply min-w-0 bg-surface-container border border-outline-variant rounded-xl p-lg;
 }
@@ -66,7 +74,7 @@
 }
 
 .project-name {
-  @apply block text-headline-md font-headline-md font-bold break-words;
+  @apply block text-body-lg font-bold break-words;
 }
 
 .project-description {
@@ -74,7 +82,7 @@
 }
 
 .project-status {
-  @apply shrink-0 px-sm py-xs rounded bg-surface-container-highest text-label-caps text-on-surface-variant;
+  @apply shrink-0 px-sm py-xs rounded-full bg-surface-container-highest text-label-caps text-on-surface-variant;
 }
 
 .progress-summary {
@@ -120,7 +128,23 @@
 }
 
 .project-detail {
-  @apply bg-surface-container border border-outline-variant rounded-xl p-lg space-y-xl;
+  @apply space-y-lg;
+}
+
+.detail-grid {
+  @apply grid grid-cols-1 xl:grid-cols-12 gap-lg items-start;
+}
+
+.panel {
+  @apply min-w-0 bg-surface-container border border-outline-variant rounded-xl p-lg;
+}
+
+.task-statuses {
+  @apply xl:col-span-5;
+}
+
+.project-logs {
+  @apply xl:col-span-7;
 }
 
 .detail-heading {
@@ -129,6 +153,29 @@
 
 .detail-heading h2 {
   @apply text-headline-lg font-headline-lg font-bold tracking-tight;
+  overflow-wrap: anywhere;
+}
+
+.back-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 0.5rem;
+  color: var(--color-primary);
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.back-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .task-statuses h3,
@@ -136,12 +183,32 @@
   @apply text-headline-md font-headline-md font-bold;
 }
 
-.status-grid {
-  @apply grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-sm mt-md;
+.status-list {
+  @apply grid gap-md mt-md;
+}
+
+.status-row {
+  @apply grid grid-cols-[1fr_auto] items-center gap-x-md gap-y-xs;
+}
+
+.status-name {
+  @apply flex items-center gap-sm text-body-sm text-on-surface-variant;
+}
+
+.status-dot {
+  @apply w-2 h-2 shrink-0 rounded-full;
+}
+
+.status-track {
+  @apply col-span-2 block h-2 overflow-hidden rounded-full bg-surface-container-highest;
+}
+
+.status-track > span {
+  @apply block h-full rounded-full;
 }
 
 .status-count {
-  @apply min-w-0 min-h-20 flex flex-col justify-between gap-sm bg-surface-container-lowest border border-outline-variant rounded-lg p-md;
+  @apply min-w-0 min-h-20 flex flex-col justify-between gap-sm bg-surface-container border border-outline-variant rounded-xl p-md;
 }
 
 .status-count span {
@@ -149,11 +216,11 @@
 }
 
 .status-count strong {
-  @apply text-xl font-code-md text-on-surface;
+  @apply text-2xl font-code-md text-on-surface;
 }
 
-.project-logs {
-  @apply border-t border-outline-variant pt-xl;
+.status-row > strong {
+  @apply text-body-sm font-code-md text-on-surface;
 }
 
 .logs-heading,
@@ -347,11 +414,8 @@
     @apply w-full;
   }
 
-  .progress-card {
-    @apply p-md;
-  }
-
-  .project-detail {
+  .progress-card,
+  .panel {
     @apply p-md;
   }
 

@@ -85,6 +85,16 @@ export class ProgressComponent implements OnInit {
     return this.projects.find((item) => item.project.id === this.selectedProjectId);
   }
 
+  get overview() {
+    const totalTasks = this.projects.reduce((sum, item) => sum + item.totalTasks, 0);
+    const completedTasks = this.projects.reduce((sum, item) => sum + item.completedTasks, 0);
+    return {
+      totalTasks,
+      completedTasks,
+      percent: totalTasks ? Math.round((completedTasks / totalTasks) * 100) : 0,
+    };
+  }
+
   get logGroups() {
     return groupProgressLogsByDate(this.logs);
   }

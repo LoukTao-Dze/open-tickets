@@ -37,19 +37,19 @@ export function calculateProjectProgress(
     { completed: number; total: number; counts: Record<KanbanColumnId, number> }
   >();
 
+  // Every lane starts at 0 so empty custom lanes (e.g. On Hold) still have a count.
+  const emptyCounts = (): Record<KanbanColumnId, number> => ({
+    todo: 0,
+    'in-progress': 0,
+    'ready-to-test': 0,
+    'test-in-progress': 0,
+    'test-fail': 0,
+    done: 0,
+    ...Object.fromEntries(columns.map((column) => [column.id, 0])),
+  });
+
   for (const project of projects) {
-    taskCounts.set(project.id, {
-      completed: 0,
-      total: 0,
-      counts: {
-        todo: 0,
-        'in-progress': 0,
-        'ready-to-test': 0,
-        'test-in-progress': 0,
-        'test-fail': 0,
-        done: 0,
-      },
-    });
+    taskCounts.set(project.id, { completed: 0, total: 0, counts: emptyCounts() });
   }
 
   for (const column of columns) {
