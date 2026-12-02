@@ -52,6 +52,22 @@
   @apply border-red-500;
 }
 
+.suite-list {
+  @apply flex flex-wrap gap-xs;
+}
+
+.suite-chip {
+  @apply inline-flex items-center gap-xs px-sm py-xs rounded-full bg-primary/10 border border-primary/20 text-body-sm text-primary hover:bg-primary/20;
+}
+
+.suite-chip .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.suite-empty {
+  @apply text-body-sm text-on-surface-variant;
+}
+
 .form-error {
   @apply text-body-sm text-red-500;
 }

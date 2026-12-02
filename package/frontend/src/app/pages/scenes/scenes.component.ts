@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { KanbanProject } from '../../interface/kanban.interface';
 import { ProjectApiService } from '../../services/project.service';
@@ -51,6 +51,8 @@ export class ScenesComponent implements OnInit {
   statusSavingId: string | null = null;
   pendingStatus: Record<string, SceneStatus> = {};
   private loadSequence = 0;
+  // Set by a ?project=&suite= deep link (e.g. from a Kanban ticket) and applied once scenes load.
+  private linkedSuiteId: string | null;
 
   constructor(
     private readonly projectsApi: ProjectApiService,
@@ -58,7 +60,10 @@ export class ScenesComponent implements OnInit {
     private readonly cdr: ChangeDetectorRef,
     private readonly dialog: MatDialog,
     private readonly confirmDialog: ConfirmDialogService,
-  ) {}
+    private readonly route: ActivatedRoute,
+  ) {
+    this.linkedSuiteId = this.route.snapshot.queryParamMap.get('suite');
+  }
 
   ngOnInit(): void {
     this.loadProjects();
@@ -153,6 +158,10 @@ export class ScenesComponent implements OnInit {
         next: (projects) => {
           this.projects = projects;
           if (projects.length) {
+            const linkedProjectId = this.route.snapshot.queryParamMap.get('project');
+            if (linkedProjectId && projects.some((project) => project.id === linkedProjectId)) {
+              sessionStorage.setItem('sceneProjectId', linkedProjectId);
+            }
             const sessionProjectId = sessionStorage.getItem('sceneProjectId');
             this.projectId = sessionProjectId ?? projects[0].id;
             this.loadScenes();
@@ -191,6 +200,12 @@ export class ScenesComponent implements OnInit {
             this.scenes = response.scenes;
             this.suites = response.suites;
             this.canEdit = response.canEdit;
+            if (this.linkedSuiteId) {
+              if (response.suites.some((suite) => suite.id === this.linkedSuiteId)) {
+                this.suiteId = this.linkedSuiteId;
+              }
+              this.linkedSuiteId = null;
+            }
           }
         },
         error: (error: unknown) => {

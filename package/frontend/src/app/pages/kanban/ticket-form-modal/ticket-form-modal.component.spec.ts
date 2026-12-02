@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import {
   TicketFormModalAction,
@@ -160,5 +162,48 @@ describe('TicketFormModalComponent validation', () => {
       'Project is required.',
     );
     expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('TicketFormModalComponent linked scenes', () => {
+  function render(linkedSuites$: TicketFormModalData['linkedSuites$']): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [TicketFormModalComponent],
+      providers: [
+        provideRouter([]),
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            projects: [{ id: 'project-1', project_name: 'Project' }],
+            columns: [],
+            action: TicketFormModalAction.EDIT,
+            ticket: { id: 'T-1', project: { id: 'project-1' } },
+            linkedSuites$,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(TicketFormModalComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement;
+  }
+
+  it('links each referencing scene suite back to the scenes page', () => {
+    const chips = render(
+      of([
+        { id: 'suite-1', name: 'Login suite' },
+        { id: 'suite-2', name: 'Checkout suite' },
+      ]),
+    ).querySelectorAll<HTMLAnchorElement>('a.suite-chip');
+    expect(chips[0].textContent).toContain('Login suite');
+    expect(chips[1].textContent).toContain('Checkout suite');
+    expect(chips[0].getAttribute('href')).toBe('/scenes?project=project-1&suite=suite-1');
+  });
+
+  it('says so when no scene references the ticket and hides the field when unavailable', () => {
+    expect(render(of([])).querySelector('.suite-empty')).not.toBeNull();
+    TestBed.resetTestingModule();
+    expect(render(of(null)).textContent).not.toContain('Referenced in scenes');
   });
 });

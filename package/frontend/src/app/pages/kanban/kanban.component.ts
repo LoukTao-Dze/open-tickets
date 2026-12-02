@@ -1,6 +1,8 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { catchError, map, of } from 'rxjs';
 import { ProjectApiService } from '../../services/project.service';
+import { SceneService } from '../../services/scene.service';
 import {
   CdkDrag,
   CdkDragDrop,
@@ -54,6 +56,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
     private kanbanApi: KanbanApiService,
     private confirmDialog: ConfirmDialogService,
     private projectApi: ProjectApiService,
+    private sceneApi: SceneService,
     private auth: AuthService,
     private route: ActivatedRoute,
   ) {}
@@ -285,6 +288,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
         columns: this.columns,
         action: TicketFormModalAction.EDIT,
         ticket,
+        linkedSuites$: this.linkedSuites(ticket),
       },
     });
 
@@ -293,6 +297,17 @@ export class KanbanComponent implements OnInit, OnDestroy {
         setTimeout(() => this.updateTicket(ticket, value));
       }
     });
+  }
+
+  private linkedSuites(ticket: KanbanTicket) {
+    return this.sceneApi.list(ticket.project.id).pipe(
+      map(({ suites }) =>
+        suites
+          .filter((suite) => suite.kanbanTicketIds.includes(ticket.id))
+          .map(({ id, name }) => ({ id, name })),
+      ),
+      catchError(() => of(null)),
+    );
   }
 
   addTicket(value: TicketFormValue) {

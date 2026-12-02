@@ -182,6 +182,30 @@
         </span>
       </ng-template>
 
+      @if (linkedSuites$ | async; as suites) {
+        <div class="form-field">
+          <span class="form-label">Referenced in scenes</span>
+          @if (suites.length) {
+            <ul class="suite-list">
+              @for (suite of suites; track suite.id) {
+                <li>
+                  <a
+                    class="suite-chip"
+                    routerLink="/scenes"
+                    [queryParams]="{ project: ticketProjectId, suite: suite.id }"
+                    (click)="onCancel()"
+                    >{{ suite.name }}
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_outward</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <span class="suite-empty">Not referenced by any scene.</span>
+          }
+        </div>
+      }
+
       <div class="form-row">
         <label class="form-field">
           <span class="form-label">Create Date</span>

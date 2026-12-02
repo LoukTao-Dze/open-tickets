@@ -2,6 +2,8 @@ import { Component, Inject, Optional } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import {
   KanbanColumnId,
   KanbanColumn,
@@ -25,11 +27,18 @@ export interface TicketFormValue {
   jobType: string;
 }
 
+export interface LinkedSuite {
+  id: string;
+  name: string;
+}
+
 export interface TicketFormModalData {
   projects: KanbanProject[];
   columns: KanbanColumn[];
   action: TicketFormModalAction;
   ticket?: KanbanTicket;
+  // Scene suites that reference the ticket; null when they could not be loaded.
+  linkedSuites$?: Observable<LinkedSuite[] | null>;
 }
 
 export enum TicketFormModalAction {
@@ -42,7 +51,7 @@ const TODAY = new Date().toISOString().slice(0, 10);
 @Component({
   selector: 'app-ticket-form-modal',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './ticket-form-modal.component.html',
   styleUrls: ['./ticket-form-modal.component.scss'],
 })
@@ -53,6 +62,8 @@ export class TicketFormModalComponent {
   readonly projects: KanbanProject[];
   readonly columns: KanbanColumn[];
   readonly isEditMode: boolean;
+  readonly linkedSuites$?: Observable<LinkedSuite[] | null>;
+  readonly ticketProjectId?: string;
   readonly TICKET_META_ITEMS: KanbanMeta[] = [
     { icon: 'schedule', label: 'New' },
     { icon: 'history', label: 'Overdue' },
@@ -76,6 +87,8 @@ export class TicketFormModalComponent {
     this.columns = data?.columns ?? [];
     const ticket = data?.ticket;
     this.isEditMode = data?.action === TicketFormModalAction.EDIT;
+    this.linkedSuites$ = data?.linkedSuites$;
+    this.ticketProjectId = data?.ticket?.project.id;
     this.form = this.fb.group({
       columnId: this.fb.control<KanbanColumnId>(ticket?.columnId ?? this.columns[0]?.id ?? '', [
         Validators.required,

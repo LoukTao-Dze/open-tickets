@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Scene, SceneStatus, TestSuite } from '../../services/scene.service';
@@ -126,6 +126,12 @@ describe('ScenesComponent', () => {
     expect(fixture.componentInstance.percent(SceneStatus.InProgress)).toBe(25);
     expect(fixture.componentInstance.percent(SceneStatus.NotStart)).toBe(25);
     expect(fixture.nativeElement.textContent).toContain('2 of 4 scenes');
+  });
+
+  it('opens the suite named in the ?project=&suite= deep link', async () => {
+    await TestBed.inject(Router).navigateByUrl(`/?project=project-1&suite=${suite.id}`);
+    const fixture = loadFixture();
+    expect(fixture.componentInstance.suiteId).toBe(suite.id);
   });
 
   it('reports zero percentages and hides editing when access is read-only', () => {
