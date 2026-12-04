@@ -1,13 +1,16 @@
 name: Build release
+
 run-name: Build ${{ github.ref_name }} - by @${{ github.actor }}
 
 on:
   push:
     branches:
       - release
+
   pull_request:
     branches:
       - release
+
   workflow_dispatch:
 
 permissions:
@@ -19,9 +22,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ==========================================
+  # 1. Code Analysis
+  # ==========================================
   analyze:
     name: Analyze with CodeQL
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -35,6 +42,10 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: /language:javascript-typescript
+
+  # ==========================================
+  # 2. Build and Test
+  # ==========================================
   build:
     name: Build release
     needs: [analyze]
@@ -58,9 +69,6 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Prepare backend environment for Docker Compose
-        run: cp package/backend/.env.example package/backend/.env
-
       - name: Build Docker images
         run: docker compose build
 
@@ -70,3 +78,39 @@ jobs:
       - name: Clean up Docker resources
         if: always()
         run: docker compose down --remove-orphans
+
+  # ==========================================
+  # 3. Deploy to Vercel
+  # ==========================================
+  deploy:
+    name: Deploy to Vercel
+    needs: [analyze, build]
+    runs-on: ubuntu-latest
+
+    # Deploy only after successful CI on release branch.
+    # Pull requests must never trigger production deployment.
+    if: >-
+      ${{
+        success() &&
+        github.ref == 'refs/heads/release' &&
+        (github.event_name == 'push' ||
+         github.event_name == 'workflow_dispatch')
+      }}
+
+    steps:
+      - name: Trigger Vercel Deployment
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "Missing VERCEL_DEPLOY_HOOK_URL secret"
+            exit 1
+          fi
+
+          echo "Triggering Vercel deployment..."
+
+          curl --fail --show-error --silent \
+            --request POST \
+            "$VERCEL_DEPLOY_HOOK_URL"
+
+          echo "Vercel deployment triggered successfully!"
