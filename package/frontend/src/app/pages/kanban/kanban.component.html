@@ -21,6 +21,16 @@
     *ngIf="!isReadOnly"
     class="lane-button lane-reorder"
     type="button"
+    [disabled]="isLoading"
+    (click)="openTicketOptions()"
+  >
+    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+    Ticket options
+  </button>
+  <button
+    *ngIf="!isReadOnly"
+    class="lane-button"
+    type="button"
     [disabled]="isLoading || columns.length < 2"
     (click)="openReorderLanes()"
   >
@@ -42,7 +52,9 @@
 <div class="kanban-board" cdkDropListGroup>
   <div
     class="kanban-column"
-    [ngClass]="'kanban-column--' + column.id"
+    [class.kanban-column-todo]="column.priority === lanePriority.TODO"
+    [class.kanban-column--fail]="column.priority === lanePriority.FAIL"
+    [class.kanban-column-complete]="column.priority === lanePriority.COMPLETE"
     *ngFor="let column of columns"
   >
     <div class="column-header" [style.border-bottom-color]="column.color">
@@ -74,9 +86,14 @@
       (cdkDropListDropped)="onTicketDropped($event)"
     >
       @for (ticket of visibleTickets(column); track ticket.id) {
-        <div class="ticket-card" cdkDrag (dblclick)="openEditTicketModal(ticket)">
+        <div
+          class="ticket-card"
+          [style.border-left]="'4px solid ' + column.color"
+          cdkDrag
+          (dblclick)="openEditTicketModal(ticket)"
+        >
           <div class="ticket-card-top">
-            <span class="ticket-id">{{ ticket.id }}: {{ ticket.columnId }}</span>
+            <span class="ticket-id">{{ ticket.id }}: {{ column.name }}</span>
             <div class="ticket-actions">
               <span class="material-symbols-outlined" (click)="openEditTicketModal(ticket)">
                 Edit
@@ -102,7 +119,8 @@
             }}</span>
             <span
               class="ticket-priority"
-              [ngClass]="'ticket-priority--' + ticket.priority.toLowerCase()"
+              [class.ticket-priority--high]="ticket.priority === 'High'"
+              [class.ticket-priority--urgent]="ticket.priority === 'Urgent'"
               >{{ ticket.priority }}</span
             >
           </div>

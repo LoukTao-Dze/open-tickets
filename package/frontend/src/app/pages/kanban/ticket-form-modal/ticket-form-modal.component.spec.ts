@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
+import { KanbanTicketOptions, LanePriority } from '../../../interface/kanban.interface';
+import { KanbanApiService } from '../../../services/kanban-api.service';
 import {
   TicketFormModalAction,
   TicketFormModalComponent,
@@ -24,6 +26,15 @@ const LENGTH_LIMITS = [
   ['detail', 'Detail', 2000],
   ['assigneeAlt', 'Assignee', 80],
 ] as const;
+const OPTIONS: KanbanTicketOptions = {
+  priorities: ['Low', 'High'],
+  taskTypes: ['Feature', 'Bug'],
+  jobTypes: ['Frontend', 'Backend'],
+  meta: [
+    { icon: 'schedule', label: 'New' },
+    { icon: 'sync', label: 'In Review' },
+  ],
+};
 
 describe('TicketFormModalComponent validation', () => {
   let fixture: ComponentFixture<TicketFormModalComponent>;
@@ -36,6 +47,7 @@ describe('TicketFormModalComponent validation', () => {
         id: 'custom-lane',
         name: 'Review',
         color: '#123abc',
+        priority: LanePriority.TODO,
         status: 'active',
         count: 0,
         tickets: [],
@@ -51,6 +63,7 @@ describe('TicketFormModalComponent validation', () => {
       providers: [
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: dialogData },
+        { provide: KanbanApiService, useValue: { getTicketOptions: () => of(OPTIONS) } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(TicketFormModalComponent);
@@ -133,7 +146,7 @@ describe('TicketFormModalComponent validation', () => {
       expect.objectContaining({
         title: 'Ticket',
         assigneeAlt: 'Assignee',
-        meta: [fixture.componentInstance.TICKET_META_ITEMS[0]],
+        meta: [OPTIONS.meta[0]],
         createDate: expect.any(String),
         updateDate: expect.any(String),
       }),
@@ -147,6 +160,7 @@ describe('TicketFormModalComponent validation', () => {
       imports: [TicketFormModalComponent],
       providers: [
         { provide: MatDialogRef, useValue: { close } },
+        { provide: KanbanApiService, useValue: { getTicketOptions: () => of(OPTIONS) } },
         {
           provide: MAT_DIALOG_DATA,
           useValue: { projects: [], action: TicketFormModalAction.ADD },
@@ -154,6 +168,7 @@ describe('TicketFormModalComponent validation', () => {
       ],
     });
     const emptyFixture = TestBed.createComponent(TicketFormModalComponent);
+    emptyFixture.detectChanges();
     emptyFixture.componentInstance.onSubmit();
     emptyFixture.detectChanges();
     const emptyView: HTMLElement = emptyFixture.nativeElement;
@@ -172,6 +187,7 @@ describe('TicketFormModalComponent linked scenes', () => {
       providers: [
         provideRouter([]),
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        { provide: KanbanApiService, useValue: { getTicketOptions: () => of(OPTIONS) } },
         {
           provide: MAT_DIALOG_DATA,
           useValue: {
@@ -205,5 +221,114 @@ describe('TicketFormModalComponent linked scenes', () => {
     expect(render(of([])).querySelector('.suite-empty')).not.toBeNull();
     TestBed.resetTestingModule();
     expect(render(of(null)).textContent).not.toContain('Referenced in scenes');
+  });
+});
+
+describe('TicketFormModalComponent ticket options', () => {
+  const close = vi.fn();
+
+  function render(
+    getTicketOptions: () => ReturnType<KanbanApiService['getTicketOptions']>,
+    ticket?: object,
+  ) {
+    TestBed.configureTestingModule({
+      imports: [TicketFormModalComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: { close } },
+        { provide: KanbanApiService, useValue: { getTicketOptions } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            projects: [],
+            columns: [],
+            action: ticket ? TicketFormModalAction.EDIT : TicketFormModalAction.ADD,
+            ticket,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(TicketFormModalComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  beforeEach(() => close.mockClear());
+
+  it('waits for database options before selecting defaults and allowing submission', () => {
+    const options = new Subject<KanbanTicketOptions>();
+    const fixture = render(() => options.asObservable());
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(true);
+    fixture.componentInstance.onSubmit();
+    expect(close).not.toHaveBeenCalled();
+    options.next(OPTIONS);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.form.value).toMatchObject({
+      priority: 'Low',
+      taskType: 'Feature',
+      jobType: 'Frontend',
+      meta: OPTIONS.meta[0],
+    });
+    expect(
+      fixture.nativeElement.querySelectorAll('select[formControlName="jobType"] option').length,
+    ).toBe(2);
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
+  });
+
+  it('retains existing values that are no longer in the option list', () => {
+    const ticket = {
+      priority: 'Urgent',
+      taskType: 'Legacy task',
+      jobType: 'Legacy job',
+      meta: [{ icon: 'legacy', label: 'Legacy meta' }],
+      project: { id: 'project-1' },
+    };
+    const fixture = render(() => of(OPTIONS), ticket);
+    expect(fixture.componentInstance.form.value).toMatchObject({
+      priority: ticket.priority,
+      taskType: ticket.taskType,
+      jobType: ticket.jobType,
+      meta: ticket.meta[0],
+    });
+
+    expect(fixture.componentInstance.priorities).toContain('Urgent');
+    expect(fixture.componentInstance.taskTypes).toContain('Legacy task');
+    expect(fixture.componentInstance.jobTypes).toContain('Legacy job');
+    expect(fixture.componentInstance.ticketMetaItems).toContainEqual(ticket.meta[0]);
+  });
+
+  it('distinguishes meta options sharing an icon and preserves an old label', () => {
+    const ticket = {
+      priority: 'Low',
+      taskType: 'Feature',
+      jobType: 'Frontend',
+      meta: [{ icon: 'schedule', label: 'Old label' }],
+      project: { id: 'project-1' },
+    };
+    const fixture = render(() => of(OPTIONS), ticket);
+    expect(fixture.componentInstance.ticketMetaItems).toContainEqual(ticket.meta[0]);
+    expect(fixture.componentInstance.compareMeta(OPTIONS.meta[0], ticket.meta[0])).toBe(false);
+  });
+
+  it('shows errors and retries without silently allowing submission', () => {
+    const getTicketOptions = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new Error('unavailable')))
+      .mockReturnValueOnce(of({ ...OPTIONS, jobTypes: [] }))
+      .mockReturnValueOnce(of(OPTIONS));
+    const fixture = render(getTicketOptions);
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'Could not load',
+    );
+    fixture.componentInstance.onSubmit();
+    expect(close).not.toHaveBeenCalled();
+    fixture.componentInstance.loadOptions();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'incomplete',
+    );
+    fixture.componentInstance.loadOptions();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.componentInstance.form.get('jobType')?.value).toBe('Frontend');
   });
 });

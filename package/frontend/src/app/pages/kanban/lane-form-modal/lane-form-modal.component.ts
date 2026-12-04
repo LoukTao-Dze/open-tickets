@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { finalize } from 'rxjs';
-import { KanbanColumn } from '../../../interface/kanban.interface';
+import { KanbanColumn, LanePriority } from '../../../interface/kanban.interface';
 import { KanbanApiService } from '../../../services/kanban-api.service';
 import { ConfirmDialogService } from '../../../shared/confirm-dialog/confirm-dialog.service';
 
@@ -40,6 +40,11 @@ export class LaneFormModalComponent {
   // Last valid color, so the swatch does not flash black while a hex value is half typed.
   swatchColor = DEFAULT_LANE_COLOR;
   readonly editingColumn: KanbanColumn | null;
+  readonly priorities = [
+    { value: LanePriority.TODO, label: 'To do' },
+    { value: LanePriority.FAIL, label: 'Fail' },
+    { value: LanePriority.COMPLETE, label: 'Complete' },
+  ];
   readonly columnForm = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
@@ -52,6 +57,10 @@ export class LaneFormModalComponent {
     color: new FormControl(DEFAULT_LANE_COLOR, {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(HEX_COLOR_PATTERN)],
+    }),
+    priority: new FormControl<LanePriority>(LanePriority.TODO, {
+      nonNullable: true,
+      validators: [Validators.required],
     }),
   });
 
@@ -66,6 +75,7 @@ export class LaneFormModalComponent {
     this.columnForm.reset({
       name: data.column?.name ?? '',
       color: data.column?.color ?? DEFAULT_LANE_COLOR,
+      priority: data.column?.priority ?? LanePriority.TODO,
     });
     this.swatchColor = this.columnForm.controls.color.value;
     this.columnForm.controls.color.valueChanges.subscribe((color) => {

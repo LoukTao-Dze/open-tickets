@@ -18,7 +18,7 @@ import {
   TicketFormModalData,
   TicketFormValue,
 } from './ticket-form-modal/ticket-form-modal.component';
-import { KanbanColumn, KanbanProject, KanbanTicket } from '../../interface/kanban.interface';
+import { KanbanColumn, KanbanProject, KanbanTicket, LanePriority } from '../../interface/kanban.interface';
 import { KanbanApiService } from '../../services/kanban-api.service';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { AuthService } from '../../services/auth.service';
@@ -35,6 +35,7 @@ import {
   LaneOrderModalComponent,
   LaneOrderModalData,
 } from './lane-order-modal/lane-order-modal.component';
+import { TicketOptionsModalComponent } from './ticket-options-modal/ticket-options-modal.component';
 
 const ALL_PROJECTS = 'all';
 const PROJECT_NAME_MAX_LENGTH = 12;
@@ -50,6 +51,7 @@ const LANE_DIALOG_MAX_WIDTH = 'calc(100vw - 32px)';
   styleUrls: ['./kanban.component.scss'],
 })
 export class KanbanComponent implements OnInit, OnDestroy {
+  readonly lanePriority = LanePriority;
   constructor(
     private dialog: MatDialog,
     private cdr: ChangeDetectorRef,
@@ -129,6 +131,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
         if (existing) {
           existing.name = change.column.name;
           existing.color = change.column.color;
+          existing.priority = change.column.priority;
         } else {
           this.columns = [...this.columns, change.column];
         }
@@ -156,6 +159,21 @@ export class KanbanComponent implements OnInit, OnDestroy {
     dialogRef.afterClosed().subscribe((saved) => {
       if (this.columnDialog === dialogRef) this.columnDialog = null;
       if (saved) this.loadBoard();
+    });
+  }
+
+  openTicketOptions(): void {
+    if (this.isReadOnly || this.isLoading || this.columnDialog) return;
+    const dialogRef = this.dialog.open(TicketOptionsModalComponent, {
+      panelClass: 'app-dialog-panel',
+      width: '560px',
+      maxWidth: LANE_DIALOG_MAX_WIDTH,
+      ariaLabelledBy: 'ticket-options-title',
+      ariaDescribedBy: 'ticket-options-description',
+    });
+    this.columnDialog = dialogRef;
+    dialogRef.afterClosed().subscribe(() => {
+      if (this.columnDialog === dialogRef) this.columnDialog = null;
     });
   }
 

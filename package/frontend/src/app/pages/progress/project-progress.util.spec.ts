@@ -1,4 +1,4 @@
-import { KanbanColumn, KanbanProject, KanbanTicket } from '../../interface/kanban.interface';
+import { KanbanColumn, KanbanProject, KanbanTicket, LanePriority } from '../../interface/kanban.interface';
 import { ProjectProgressLog } from '../../services/project.service';
 import { calculateProjectProgress, groupProgressLogsByDate } from './project-progress.util';
 
@@ -145,7 +145,15 @@ function createTicket(id: string, project: KanbanProject): KanbanTicket {
 }
 
 function createColumn(id: KanbanColumn['id'], tickets: KanbanTicket[]): KanbanColumn {
-  return { id, name: id, color: '#123abc', count: tickets.length, status: id, tickets };
+  return {
+    id,
+    name: id,
+    color: '#123abc',
+    priority: id === 'done' ? LanePriority.COMPLETE : LanePriority.TODO,
+    count: tickets.length,
+    status: id,
+    tickets,
+  };
 }
 
 function createLog(id: string, date: string): ProjectProgressLog {

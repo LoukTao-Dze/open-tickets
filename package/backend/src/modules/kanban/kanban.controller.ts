@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -19,6 +20,7 @@ import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { MoveTicketDto } from './dto/move-ticket.dto';
 import { ColumnDto, ColumnOrderDto } from './dto/column.dto';
+import { TicketOptionDto } from './dto/ticket-option.dto';
 
 @Controller('kanban')
 export class KanbanController {
@@ -74,6 +76,52 @@ export class KanbanController {
     const role = session.user.role;
     if (role !== EnumUserRole.ADMIN && role !== EnumUserRole.USER)
       throw new ForbiddenException();
+  }
+
+  // Board-wide options are available only to authenticated users.
+  @Get('ticket-options')
+  @UseGuards(SessionGuard)
+  getTicketOptions() {
+    return this.kanbanService.getTicketOptions();
+  }
+
+  // Option changes affect every project, so only board editors may manage them.
+  @Get('ticket-options/manage')
+  @UseGuards(SessionGuard)
+  listTicketOptions(@CurrentSession() session: AuthSession) {
+    this.assertCanManageColumns(session);
+    return this.kanbanService.listTicketOptions();
+  }
+
+  @Post('ticket-options')
+  @UseGuards(SessionGuard)
+  createTicketOption(
+    @CurrentSession() session: AuthSession,
+    @Body() body: TicketOptionDto,
+  ) {
+    this.assertCanManageColumns(session);
+    return this.kanbanService.createTicketOption(body);
+  }
+
+  @Put('ticket-options/:id')
+  @UseGuards(SessionGuard)
+  updateTicketOption(
+    @CurrentSession() session: AuthSession,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: TicketOptionDto,
+  ) {
+    this.assertCanManageColumns(session);
+    return this.kanbanService.updateTicketOption(id, body);
+  }
+
+  @Delete('ticket-options/:id')
+  @UseGuards(SessionGuard)
+  deleteTicketOption(
+    @CurrentSession() session: AuthSession,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    this.assertCanManageColumns(session);
+    return this.kanbanService.deleteTicketOption(id);
   }
 
   @Get('board')

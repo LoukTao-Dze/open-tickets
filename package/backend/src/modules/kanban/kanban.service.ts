@@ -10,7 +10,8 @@ import { randomUUID } from 'node:crypto';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
-import { ColumnDto } from './dto/column.dto';
+import { ColumnDto, LanePriority } from './dto/column.dto';
+import { TicketOptionCategory, TicketOptionDto } from './dto/ticket-option.dto';
 
 const TICKET_ID_PREFIX = 'DS';
 const DEFAULT_ASSIGNEE_AVATAR_URL =
@@ -20,14 +21,29 @@ const DEFAULT_TICKET_META: { icon: string; label: string }[] = [
 ];
 
 const FOREIGN_KEY_VIOLATION = '23503';
-const COLUMN_FIELDS = 'id, name, color, status';
+const COLUMN_FIELDS = 'id, name, color, status, priority';
+const OPTION_FIELDS = 'id, category, label, icon';
+const NEW_OPTION_POSITION = 2147483647;
+const UNIQUE_VIOLATION = '23505';
 
 interface ColumnRow {
   id: string;
   name: string;
   color: string;
   status: string;
+  priority: LanePriority;
 }
+
+type TicketOptionRow =
+  | { category: TicketOptionCategory.META; label: string; icon: string }
+  | {
+      category:
+        | TicketOptionCategory.PRIORITY
+        | TicketOptionCategory.TASK_TYPE
+        | TicketOptionCategory.JOB_TYPE;
+      label: string;
+      icon: null;
+    };
 
 interface TicketRow {
   id: string;
@@ -65,11 +81,130 @@ export class KanbanService {
 
   constructor(private readonly supabaseService: SupabaseService) {}
 
+  async getTicketOptions() {
+    const { data: options, error } = await this.supabaseService
+      .getClient()
+      .from('kanban_ticket_options')
+      .select('category, label, icon')
+      .order('position', { ascending: true })
+      .order('label', { ascending: true })
+      .returns<TicketOptionRow[]>();
+    if (error) {
+      this.logger.error(`Failed to load ticket options (${error.code})`);
+      throw new InternalServerErrorException('Failed to load ticket options');
+    }
+
+    return {
+      data: {
+        priorities: options
+          .filter(
+            (option: TicketOptionRow) =>
+              option.category === TicketOptionCategory.PRIORITY,
+          )
+          .map((option: TicketOptionRow) => option.label),
+        taskTypes: options
+          .filter(
+            (option: TicketOptionRow) =>
+              option.category === TicketOptionCategory.TASK_TYPE,
+          )
+          .map((option: TicketOptionRow) => option.label),
+        jobTypes: options
+          .filter(
+            (option: TicketOptionRow) =>
+              option.category === TicketOptionCategory.JOB_TYPE,
+          )
+          .map((option: TicketOptionRow) => option.label),
+        meta: options
+          .filter(
+            (option: TicketOptionRow) =>
+              option.category === TicketOptionCategory.META,
+          )
+          .map((option) => ({ icon: option.icon, label: option.label })),
+      },
+    };
+  }
+
+  async listTicketOptions() {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('kanban_ticket_options')
+      .select(OPTION_FIELDS)
+      .order('position', { ascending: true })
+      .order('label', { ascending: true });
+    if (error) this.failOptionOperation('load ticket options', error.code);
+    return { data };
+  }
+
+  async createTicketOption(dto: TicketOptionDto) {
+    this.validateOptionIcon(dto);
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('kanban_ticket_options')
+      .insert({
+        category: dto.category,
+        label: dto.label,
+        icon: dto.icon ?? null,
+        position: NEW_OPTION_POSITION,
+      })
+      .select(OPTION_FIELDS)
+      .single();
+    if (error) this.failOptionOperation('create ticket option', error.code);
+    return { data };
+  }
+
+  async updateTicketOption(id: string, dto: TicketOptionDto) {
+    this.validateOptionIcon(dto);
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('kanban_ticket_options')
+      .update({ label: dto.label, icon: dto.icon ?? null })
+      .eq('id', id)
+      .eq('category', dto.category)
+      .select(OPTION_FIELDS)
+      .maybeSingle();
+    if (error) this.failOptionOperation('update ticket option', error.code);
+    if (!data) throw new NotFoundException('Ticket option not found');
+    return { data };
+  }
+
+  async deleteTicketOption(id: string) {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('kanban_ticket_options')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
+    if (error) this.failOptionOperation('delete ticket option', error.code);
+    if (!data) throw new NotFoundException('Ticket option not found');
+    return { data };
+  }
+
+  private validateOptionIcon(dto: TicketOptionDto): void {
+    if ((dto.category === TicketOptionCategory.META) !== Boolean(dto.icon)) {
+      throw new BadRequestException(
+        'An icon is required only for meta options',
+      );
+    }
+  }
+
+  private failOptionOperation(operation: string, code: string): never {
+    if (code === UNIQUE_VIOLATION)
+      throw new ConflictException('This option already exists');
+    this.logger.error(`Failed to ${operation} (${code})`);
+    throw new InternalServerErrorException(`Failed to ${operation}`);
+  }
+
   async createColumn(dto: ColumnDto) {
     const { data: column, error } = await this.supabaseService
       .getClient()
       .from('kanban_columns')
-      .insert({ id: randomUUID(), name: dto.name, color: dto.color })
+      .insert({
+        id: randomUUID(),
+        name: dto.name,
+        color: dto.color,
+        ...(dto.priority !== undefined && { priority: dto.priority }),
+      })
       .select(COLUMN_FIELDS)
       .single<ColumnRow>();
     if (error) this.failColumnOperation('create lane', error.code);
@@ -80,7 +215,11 @@ export class KanbanService {
     const { data: column, error } = await this.supabaseService
       .getClient()
       .from('kanban_columns')
-      .update({ name: dto.name, color: dto.color })
+      .update({
+        name: dto.name,
+        color: dto.color,
+        ...(dto.priority !== undefined && { priority: dto.priority }),
+      })
       .eq('id', id)
       .select(COLUMN_FIELDS)
       .maybeSingle<ColumnRow>();
@@ -179,6 +318,7 @@ export class KanbanService {
           id: column.id,
           name: column.name,
           color: column.color,
+          priority: column.priority,
           status: column.status,
           count: columnTickets.length,
           tickets: columnTickets,
