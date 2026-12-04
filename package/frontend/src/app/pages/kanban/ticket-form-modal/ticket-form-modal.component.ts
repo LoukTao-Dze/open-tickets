@@ -1,4 +1,5 @@
-import { Component, Inject, Optional } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, Inject, OnInit, Optional } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -12,6 +13,7 @@ import {
   KanbanProject,
   KanbanTicket,
 } from '../../../interface/kanban.interface';
+import { KanbanApiService } from '../../../services/kanban-api.service';
 
 export interface TicketFormValue {
   columnId: KanbanColumnId;
@@ -55,32 +57,27 @@ const TODAY = new Date().toISOString().slice(0, 10);
   templateUrl: './ticket-form-modal.component.html',
   styleUrls: ['./ticket-form-modal.component.scss'],
 })
-export class TicketFormModalComponent {
-  readonly priorities: KanbanPriority[] = ['Low', 'Medium', 'High', 'Urgent'];
-  readonly taskTypes = ['Feature', 'Bug', 'Chore', 'Improvement'];
-  readonly jobTypes = ['Frontend', 'Backend', 'DevOps', 'QA', 'Design'];
+export class TicketFormModalComponent implements OnInit {
   readonly projects: KanbanProject[];
   readonly columns: KanbanColumn[];
   readonly isEditMode: boolean;
   readonly linkedSuites$?: Observable<LinkedSuite[] | null>;
   readonly ticketProjectId?: string;
-  readonly TICKET_META_ITEMS: KanbanMeta[] = [
-    { icon: 'schedule', label: 'New' },
-    { icon: 'history', label: 'Overdue' },
-    { icon: 'bolt', label: 'Ready' },
-    { icon: 'sync', label: 'In Review' },
-    { icon: 'priority_high', label: 'Urgent' },
-    { icon: 'check_circle', label: 'Qa passed' },
-    { icon: 'task_alt', label: 'Approved' },
-    { icon: 'warning', label: 'Blocked' },
-    { icon: 'timer', label: 'Due today' },
-  ];
+  priorities: KanbanPriority[] = [];
+  taskTypes: string[] = [];
+  jobTypes: string[] = [];
+  ticketMetaItems: KanbanMeta[] = [];
+  optionsLoading = true;
+  optionsError = '';
 
   form: FormGroup;
 
   constructor(
     private fb: FormBuilder,
     private dialogRef: MatDialogRef<TicketFormModalComponent, TicketFormValue>,
+    private kanbanApi: KanbanApiService,
+    private destroyRef: DestroyRef,
+    private cdr: ChangeDetectorRef,
     @Optional() @Inject(MAT_DIALOG_DATA) data: TicketFormModalData | null,
   ) {
     this.projects = data?.projects ?? [];
@@ -95,28 +92,84 @@ export class TicketFormModalComponent {
       ]),
       title: this.fb.control(ticket?.title ?? '', [Validators.required, Validators.maxLength(300)]),
       detail: this.fb.control(ticket?.detail ?? '', [Validators.maxLength(2000)]),
-      priority: this.fb.control<KanbanPriority>(ticket?.priority ?? 'Low', [Validators.required]),
+      priority: this.fb.control<KanbanPriority | null>(ticket?.priority ?? null, [
+        Validators.required,
+      ]),
       projectId: this.fb.control(ticket?.project.id ?? this.projects[0]?.id ?? '', [
         Validators.required,
       ]),
-      meta: this.fb.control<KanbanMeta>(ticket?.meta?.[0] ?? this.TICKET_META_ITEMS[0], [
-        Validators.required,
-      ]),
+      meta: this.fb.control<KanbanMeta | null>(ticket?.meta?.[0] ?? null, [Validators.required]),
       createDate: this.fb.control(ticket?.createDate ?? TODAY, [Validators.required]),
       updateDate: this.fb.control(ticket?.updateDate ?? TODAY, [Validators.required]),
       assigneeAlt: this.fb.control(ticket?.assigneeAlt ?? '', [
         Validators.required,
         Validators.maxLength(80),
       ]),
-      taskType: this.fb.control(ticket?.taskType ?? this.taskTypes[0], [Validators.required]),
-      jobType: this.fb.control(ticket?.jobType ?? this.jobTypes[0], [Validators.required]),
+      taskType: this.fb.control(ticket?.taskType ?? null, [Validators.required]),
+      jobType: this.fb.control(ticket?.jobType ?? null, [Validators.required]),
     });
     this.form.get('createDate')?.disable();
     this.form.get('updateDate')?.disable();
   }
 
+  ngOnInit(): void {
+    this.loadOptions();
+  }
+
+  loadOptions(): void {
+    this.optionsLoading = true;
+    this.optionsError = '';
+    this.kanbanApi
+      .getTicketOptions()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (options) => {
+          if (
+            !options.priorities.length ||
+            !options.taskTypes.length ||
+            !options.jobTypes.length ||
+            !options.meta.length
+          ) {
+            this.optionsError =
+              'Ticket options are incomplete. Add the missing options from the board and try again.';
+          } else {
+            const current = this.form.getRawValue();
+            this.priorities =
+              current.priority && !options.priorities.includes(current.priority)
+                ? [...options.priorities, current.priority]
+                : options.priorities;
+            this.taskTypes =
+              current.taskType && !options.taskTypes.includes(current.taskType)
+                ? [...options.taskTypes, current.taskType]
+                : options.taskTypes;
+            this.jobTypes =
+              current.jobType && !options.jobTypes.includes(current.jobType)
+                ? [...options.jobTypes, current.jobType]
+                : options.jobTypes;
+            this.ticketMetaItems =
+              current.meta && !options.meta.some((meta) => this.compareMeta(meta, current.meta))
+                ? [...options.meta, current.meta]
+                : options.meta;
+            this.form.patchValue({
+              priority: current.priority ?? options.priorities[0],
+              taskType: current.taskType ?? options.taskTypes[0],
+              jobType: current.jobType ?? options.jobTypes[0],
+              meta: current.meta ?? options.meta[0],
+            });
+          }
+          this.optionsLoading = false;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.optionsLoading = false;
+          this.optionsError = 'Could not load ticket options. Try again.';
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
   compareMeta(first: KanbanMeta | null, second: KanbanMeta | null): boolean {
-    return first?.icon === second?.icon;
+    return first?.icon === second?.icon && first?.label === second?.label;
   }
 
   onCancel() {
@@ -124,6 +177,7 @@ export class TicketFormModalComponent {
   }
 
   onSubmit() {
+    if (this.optionsLoading || this.optionsError) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;

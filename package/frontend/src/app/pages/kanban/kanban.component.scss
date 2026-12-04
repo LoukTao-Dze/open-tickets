@@ -5,7 +5,7 @@
 }
 
 .kanban-toolbar {
-  @apply flex items-center gap-sm px-xl pt-md pb-sm;
+  @apply flex flex-wrap items-center gap-sm px-xl pt-md pb-sm;
 }
 
 .kanban-toolbar-icon {
@@ -26,7 +26,7 @@
 }
 
 .kanban-column {
-  @apply flex flex-col gap-md w-[280px] shrink-0;
+  @apply flex flex-col gap-md w-[280px] shrink-0 max-h-[650px];
 }
 
 .column-header {
@@ -179,7 +179,7 @@
 }
 
 .ticket-priority {
-  @apply text-[10px] uppercase font-bold px-sm py-[2px] rounded border;
+  @apply text-[10px] uppercase font-bold px-sm py-[2px] rounded border text-on-surface-variant bg-surface-container-highest border-outline-variant;
 
   &.ticket-priority--low,
   &.ticket-priority--medium {
@@ -227,25 +227,25 @@
   @apply fixed bottom-xl right-xl w-14 h-14 bg-primary text-on-primary rounded-full shadow-lg flex items-center justify-center hover:scale-105 active:scale-95 transition-all z-50;
 }
 
-.kanban-column--test-in-progress {
+.kanban-column-todo {
   .ticket-card {
-    @apply border-l-4 border-l-tertiary;
+    @apply border-l-4;
   }
 }
 
-.kanban-column--test-fail {
+.kanban-column--fail {
   .column-count {
     @apply bg-error-container/20 text-error border border-error/30;
   }
   .ticket-card {
-    @apply border-error/50;
+    @apply border-l-4;
   }
   .ticket-id {
     @apply text-error;
   }
 }
 
-.kanban-column--done {
+.kanban-column-complete {
   .ticket-list {
     @apply opacity-70;
   }

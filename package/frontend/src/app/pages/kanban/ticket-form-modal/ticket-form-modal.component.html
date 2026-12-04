@@ -7,6 +7,14 @@
   </div>
 
   <form class="modal-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    @if (optionsLoading) {
+      <p role="status">Loading ticket options...</p>
+    } @else if (optionsError) {
+      <div class="form-error" role="alert">
+        {{ optionsError }}
+        <button type="button" class="btn btn-secondary" (click)="loadOptions()">Retry</button>
+      </div>
+    }
     <div class="modal-fields">
       <label class="form-field">
         <span class="form-label">Lane</span>
@@ -121,7 +129,7 @@
             [attr.aria-invalid]="form.get('meta')?.touched && form.get('meta')?.invalid"
             aria-describedby="meta-error"
           >
-            <option *ngFor="let meta of TICKET_META_ITEMS" [ngValue]="meta">
+            <option *ngFor="let meta of ticketMetaItems" [ngValue]="meta">
               {{ meta.label }}
             </option>
           </select>
@@ -221,7 +229,7 @@
 
     <div class="modal-actions">
       <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancel</button>
-      <button type="submit" class="btn btn-primary">
+      <button type="submit" class="btn btn-primary" [disabled]="optionsLoading || !!optionsError">
         {{ isEditMode ? 'Save Changes' : 'Create Ticket' }}
       </button>
     </div>

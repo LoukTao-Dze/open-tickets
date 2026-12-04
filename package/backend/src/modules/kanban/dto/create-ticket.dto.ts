@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
-  IsIn,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -9,8 +9,6 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ColumnIdDto } from './column.dto';
-
-export const KANBAN_PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'] as const;
 
 export class TicketMetaDto {
   @IsString()
@@ -31,7 +29,9 @@ export class CreateTicketDto extends ColumnIdDto {
   @MaxLength(2000)
   detail?: string;
 
-  @IsIn(KANBAN_PRIORITIES)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
   priority: string;
 
   @IsUUID()

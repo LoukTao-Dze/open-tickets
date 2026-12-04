@@ -67,6 +67,18 @@
         <span class="lane-error" id="lane-color-error">Enter a hex color such as #8b919d.</span>
       }
     </div>
+    <fieldset class="lane-priority-field" [disabled]="isLoading" aria-describedby="lane-priority-hint">
+      <legend>Lane priority</legend>
+      <p class="lane-hint" id="lane-priority-hint">Controls how tickets look in this lane.</p>
+      <div class="lane-priority-options">
+        @for (priority of priorities; track priority.value) {
+          <label class="lane-priority-option">
+            <input type="radio" formControlName="priority" [value]="priority.value" />
+            <span>{{ priority.label }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
   </div>
   <p class="lane-error" role="alert" *ngIf="columnError">{{ columnError }}</p>
   @if (editingColumn?.tickets?.length) {

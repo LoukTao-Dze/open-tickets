@@ -165,11 +165,22 @@ The backend `.gitignore` excludes SQL files by default. The Kanban lane
 migrations below and the legacy canvas trigger fix have explicit exceptions so
 they are included in Git.
 
+### Kanban ticket options
+
+Ticket form options are stored in `kanban_ticket_options` and loaded through the
+authenticated Kanban API. Apply
+[`037_kanban_ticket_options.sql`](package/backend/src/supabase/migrations/037_kanban_ticket_options.sql)
+and then [`038_manage_kanban_ticket_options.sql`](package/backend/src/supabase/migrations/038_manage_kanban_ticket_options.sql)
+after the existing migrations for both new and existing databases. Admins and
+users can add, edit, and delete options from the board's **Ticket options**
+dialog. Changes affect all projects; existing ticket values are retained.
+Each category needs at least one option for the ticket form to work.
+
 ### Kanban lanes
 
 Lanes are shared across all projects. Users with the existing `admin` or `user`
 editor role can **Add lane**, or use a lane's **more** button to open its
-management modal and rename it, choose its color, or delete it after confirmation.
+management modal and rename it, choose its color and priority, or delete it after confirmation.
 Cancel, close, or press Escape to dismiss the modal without saving; dismissal
 is disabled while a save or deletion is pending. Names contain 1–80 characters; colors are stored
 as six-digit hex values in Supabase. New lanes appear at the end of the board.
@@ -180,6 +191,16 @@ The database blocks deletion even if a card is hidden by a project filter,
 inaccessible to the caller, or added concurrently. An empty board can have new
 lanes added before creating tickets. Progress continues to count only the
 original `done` lane as completed; renaming it does not change this behavior.
+Lane priority is `todo`, `fail`, or `complete` and controls styling only; it does
+not change project progress calculations. New lanes default to `todo`.
+
+Before deploying the updated backend, apply
+[`039_kanban_column_completion.sql`](package/backend/src/supabase/migrations/039_kanban_column_completion.sql)
+if not already applied, then
+[`040_kanban_lane_priority.sql`](package/backend/src/supabase/migrations/040_kanban_lane_priority.sql).
+Migration 040 converts `is_complete` lanes to `complete`, maps the original
+`test-fail` lane to `fail` unless it was marked complete, and maps all other
+lanes to `todo`. It removes `is_complete` after migrating the values.
 
 Before deploying, run
 [`legacy/024_manage_kanban_lanes.sql`](package/backend/src/supabase/migrations/legacy/024_manage_kanban_lanes.sql)
@@ -189,9 +210,10 @@ after the earlier baseline files. Do not apply both copies to the same database.
 The migration preserves cards and lane IDs, seeds existing lane colors/order,
 and removes the fixed-ID restriction.
 
-- `GET /api/kanban/board` includes each lane's `color`.
-- `POST /api/kanban/columns` creates a lane with `{ name, color }`.
-- `PUT /api/kanban/columns/:id` updates its `{ name, color }`.
+- `GET /api/kanban/board` includes each lane's `color` and `priority`.
+- `POST /api/kanban/columns` creates a lane with `{ name, color, priority? }`.
+- `PUT /api/kanban/columns/:id` updates its `{ name, color, priority? }`; omitting
+  `priority` preserves its current value.
 - `PUT /api/kanban/columns/order` saves the lane order from `{ columnIds }`, which
   must list every current lane exactly once; a stale list returns `409`. It writes
   each lane's existing `position`, so it needs no migration.

@@ -1,12 +1,17 @@
 import {
+  BadRequestException,
   ConflictException,
   InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { KanbanService } from './kanban.service';
+import { TicketOptionCategory, TicketOptionDto } from './dto/ticket-option.dto';
+import { ColumnDto, LanePriority } from './dto/column.dto';
 
 describe('KanbanService lanes', () => {
   let service: KanbanService;
@@ -26,6 +31,7 @@ describe('KanbanService lanes', () => {
     id: 'custom-lane',
     name: 'Review',
     color: '#123abc',
+    priority: LanePriority.TODO,
     status: 'active',
   };
   const payload = { name: lane.name, color: lane.color };
@@ -167,5 +173,159 @@ describe('KanbanService lanes', () => {
       data: [{ ...lane, count: 0, tickets: [] }],
     });
     expect(query.order).toHaveBeenCalledWith('position', { ascending: true });
+    expect(query.select).toHaveBeenCalledWith(
+      expect.stringContaining('priority'),
+    );
+  });
+
+  it('stores lane priority and preserves it when omitted', async () => {
+    query.single.mockResolvedValue({
+      data: { ...lane, priority: LanePriority.COMPLETE },
+      error: null,
+    });
+    await expect(
+      service.createColumn({ ...payload, priority: LanePriority.COMPLETE }),
+    ).resolves.toMatchObject({ data: { priority: LanePriority.COMPLETE } });
+    expect(query.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ priority: LanePriority.COMPLETE }),
+    );
+    query.maybeSingle.mockResolvedValue({
+      data: { ...lane, priority: LanePriority.COMPLETE },
+      error: null,
+    });
+    await service.updateColumn(lane.id, payload);
+    expect(query.update).toHaveBeenLastCalledWith(payload);
+    await service.updateColumn(lane.id, { ...payload, priority: LanePriority.FAIL });
+    expect(query.update).toHaveBeenLastCalledWith({
+      ...payload,
+      priority: LanePriority.FAIL,
+    });
+  });
+
+  it('rejects invalid lane priority values', async () => {
+    for (const priority of [null, 'invalid', 0, true]) {
+      const dto = plainToInstance(ColumnDto, { ...payload, priority });
+      expect(
+        (await validate(dto)).some((error) => error.property === 'priority'),
+      ).toBe(true);
+    }
+    expect(await validate(plainToInstance(ColumnDto, payload))).toHaveLength(0);
+    for (const priority of Object.values(LanePriority)) {
+      expect(await validate(plainToInstance(ColumnDto, { ...payload, priority }))).toHaveLength(0);
+    }
+  });
+
+  it('loads ticket options from the database in the stored order', async () => {
+    query.returns.mockResolvedValue({
+      data: [
+        { category: 'priority', label: 'High', icon: null },
+        { category: 'task_type', label: 'Bug', icon: null },
+        { category: 'job_type', label: 'Backend', icon: null },
+        { category: 'meta', label: 'Ready', icon: 'bolt' },
+      ],
+      error: null,
+    });
+    await expect(service.getTicketOptions()).resolves.toEqual({
+      data: {
+        priorities: ['High'],
+        taskTypes: ['Bug'],
+        jobTypes: ['Backend'],
+        meta: [{ icon: 'bolt', label: 'Ready' }],
+      },
+    });
+    expect(client.from).toHaveBeenCalledWith('kanban_ticket_options');
+    expect(query.order).toHaveBeenCalledWith('position', { ascending: true });
+  });
+
+  it('surfaces option database errors without exposing details', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    query.returns.mockResolvedValue({
+      data: null,
+      error: { code: 'DB_ERROR', message: 'private details' },
+    });
+    await expect(service.getTicketOptions()).rejects.toBeInstanceOf(
+      InternalServerErrorException,
+    );
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      expect.not.stringContaining('private details'),
+    );
+  });
+
+  it('creates a custom priority and updates an option without changing tickets', async () => {
+    const option = {
+      id: 'id',
+      category: TicketOptionCategory.PRIORITY,
+      label: 'Critical',
+      icon: null,
+    };
+    query.single.mockResolvedValue({ data: option, error: null });
+    await expect(service.createTicketOption(option)).resolves.toEqual({
+      data: option,
+    });
+    expect(query.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: 'Critical',
+        category: TicketOptionCategory.PRIORITY,
+      }),
+    );
+    query.maybeSingle.mockResolvedValue({ data: option, error: null });
+    await expect(service.updateTicketOption('id', option)).resolves.toEqual({
+      data: option,
+    });
+    expect(query.update).toHaveBeenCalledWith({
+      label: 'Critical',
+      icon: null,
+    });
+    expect(client.from).not.toHaveBeenCalledWith('kanban_tickets');
+  });
+
+  it('deletes only the option and reports missing records', async () => {
+    query.maybeSingle
+      .mockResolvedValueOnce({ data: { id: 'id' }, error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
+    await expect(service.deleteTicketOption('id')).resolves.toEqual({
+      data: { id: 'id' },
+    });
+    await expect(service.deleteTicketOption('missing')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(client.from).not.toHaveBeenCalledWith('kanban_tickets');
+  });
+
+  it('rejects invalid meta icon combinations and duplicate names', async () => {
+    await expect(
+      service.createTicketOption({
+        category: TicketOptionCategory.META,
+        label: 'Ready',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.createTicketOption({
+        category: TicketOptionCategory.JOB_TYPE,
+        label: 'QA',
+        icon: 'bolt',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    query.single.mockResolvedValue({ data: null, error: { code: '23505' } });
+    await expect(
+      service.createTicketOption({
+        category: TicketOptionCategory.PRIORITY,
+        label: 'High',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('validates option input at the API boundary', async () => {
+    const valid = plainToInstance(TicketOptionDto, {
+      category: 'meta', label: '  Ready  ', icon: 'task_alt',
+    });
+    expect(await validate(valid)).toHaveLength(0);
+    expect(valid.label).toBe('Ready');
+    const invalid = plainToInstance(TicketOptionDto, {
+      category: 'other', label: '   ', icon: '<svg>',
+    });
+    expect((await validate(invalid)).map((error) => error.property)).toEqual(
+      expect.arrayContaining(['category', 'label', 'icon']),
+    );
   });
 });

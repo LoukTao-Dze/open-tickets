@@ -5,11 +5,17 @@ import { SessionGuard } from '../../auth/session.guard';
 import { ProjectAccessService } from '../roles/project-access.service';
 import { KanbanController } from './kanban.controller';
 import { KanbanService } from './kanban.service';
+import { TicketOptionCategory } from './dto/ticket-option.dto';
 
 describe('KanbanController', () => {
   let controller: KanbanController;
   const kanbanService = {
     getBoard: jest.fn(),
+    getTicketOptions: jest.fn(),
+    listTicketOptions: jest.fn(),
+    createTicketOption: jest.fn(),
+    updateTicketOption: jest.fn(),
+    deleteTicketOption: jest.fn(),
     reorderColumns: jest.fn(),
     createColumn: jest.fn(),
     updateColumn: jest.fn(),
@@ -86,6 +92,51 @@ describe('KanbanController', () => {
       controller.reorderColumns,
       controller.updateColumn,
       controller.deleteColumn,
+    ]) {
+      expect(Reflect.getMetadata('__guards__', handler)).toContain(
+        SessionGuard,
+      );
+    }
+  });
+
+  it('requires a session to load ticket options', () => {
+    expect(
+      Reflect.getMetadata('__guards__', controller.getTicketOptions),
+    ).toContain(SessionGuard);
+    controller.getTicketOptions();
+    expect(kanbanService.getTicketOptions).toHaveBeenCalled();
+  });
+
+  it.each([
+    EnumUserRole.ADMIN,
+    EnumUserRole.USER,
+    EnumUserRole.GUEST,
+    'custom-role',
+  ])('restricts option management for %s', (role) => {
+    const currentSession = { ...session, user: { ...session.user, role } };
+    const payload = {
+      category: TicketOptionCategory.PRIORITY,
+      label: 'Critical',
+      icon: null,
+    };
+    const actions = [
+      () => controller.listTicketOptions(currentSession),
+      () => controller.createTicketOption(currentSession, payload),
+      () => controller.updateTicketOption(currentSession, 'option-id', payload),
+      () => controller.deleteTicketOption(currentSession, 'option-id'),
+    ];
+    for (const action of actions) {
+      if (role === EnumUserRole.ADMIN || role === EnumUserRole.USER) {
+        expect(action).not.toThrow();
+      } else {
+        expect(action).toThrow(ForbiddenException);
+      }
+    }
+    for (const handler of [
+      controller.listTicketOptions,
+      controller.createTicketOption,
+      controller.updateTicketOption,
+      controller.deleteTicketOption,
     ]) {
       expect(Reflect.getMetadata('__guards__', handler)).toContain(
         SessionGuard,

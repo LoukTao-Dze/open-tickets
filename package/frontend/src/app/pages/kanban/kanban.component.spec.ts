@@ -6,7 +6,7 @@ import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialo
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
-import { KanbanColumn, KanbanTicket } from '../../interface/kanban.interface';
+import { KanbanColumn, KanbanTicket, LanePriority } from '../../interface/kanban.interface';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { firstValueFrom, of } from 'rxjs';
 import { KanbanComponent } from './kanban.component';
@@ -52,6 +52,7 @@ describe('KanbanComponent linked card', () => {
       id: 'todo',
       name: 'To Do',
       color: '#123abc',
+      priority: LanePriority.TODO,
       count: tickets.length,
       status: 'active',
       tickets,
@@ -65,6 +66,44 @@ describe('KanbanComponent linked card', () => {
     return TestBed.inject(MatDialog).openDialogs[0];
   }
 
+  it('applies lane priority styles regardless of lane ID', () => {
+    const fixture = loadLane();
+    const lane = fixture.componentInstance.columns[0];
+    fixture.componentInstance.columns = [
+      { ...lane, id: 'done', priority: LanePriority.TODO },
+      { ...lane, id: 'custom-complete', priority: LanePriority.COMPLETE },
+      { ...lane, id: 'custom-fail', priority: LanePriority.FAIL },
+    ];
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const columns: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('.kanban-column');
+    expect(columns[0].classList.contains('kanban-column-complete')).toBe(false);
+    expect(columns[0].classList.contains('kanban-column-todo')).toBe(true);
+    expect(columns[1].classList.contains('kanban-column-complete')).toBe(true);
+    expect(columns[2].classList.contains('kanban-column-complete')).toBe(false);
+    expect(columns[2].classList.contains('kanban-column--fail')).toBe(true);
+  });
+
+  it('opens the shared ticket option manager from the board toolbar', () => {
+    const fixture = loadLane();
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find((item) => item.textContent?.includes('Ticket options'))!;
+    button.click();
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/api/kanban/ticket-options/manage`).flush({ data: [] });
+    expect(document.querySelector('#ticket-options-title')?.textContent).toBe('Ticket options');
+    expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+  });
+
+  it('hides option management from read-only roles', () => {
+    const fixture = loadLane();
+    fixture.componentInstance.isReadOnly = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Ticket options');
+    fixture.componentInstance.openTicketOptions();
+    expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
+  });
+
   it('opens lane creation in a modal and cancels without changing the board', async () => {
     const fixture = loadLane();
     const component = fixture.componentInstance;
@@ -77,7 +116,7 @@ describe('KanbanComponent linked card', () => {
     expect(modal.getAttribute('aria-labelledby')).toBe('lane-dialog-title');
     const dialogRef = laneDialog();
     expect(dialogRef.componentInstance).toBeInstanceOf(LaneFormModalComponent);
-    dialogRef.componentInstance.columnForm.setValue({ name: 'Unsaved lane', color: '#aabbcc' });
+    dialogRef.componentInstance.columnForm.patchValue({ name: 'Unsaved lane', color: '#aabbcc' });
     const closed = firstValueFrom(dialogRef.afterClosed());
     modal.querySelector<HTMLButtonElement>('.lane-cancel')!.click();
     await closed;
@@ -101,16 +140,22 @@ describe('KanbanComponent linked card', () => {
     component.editColumn();
     const dialogRef = laneDialog();
     const closed = firstValueFrom(dialogRef.afterClosed());
-    dialogRef.componentInstance.columnForm.setValue({ name: '  Review  ', color: '#aabbcc' });
+    dialogRef.componentInstance.columnForm.patchValue({ name: '  Review  ', color: '#aabbcc' });
+    fixture.detectChanges();
+    const failOption = Array.from(document.querySelectorAll<HTMLLabelElement>('.lane-priority-option'))
+      .find((option) => option.textContent?.trim() === 'Fail')!;
+    failOption.querySelector('input')!.click();
+    expect(dialogRef.componentInstance.columnForm.controls.priority.value).toBe(LanePriority.FAIL);
     dialogRef.componentInstance.saveColumn();
     const request = http.expectOne(`${environment.apiBaseUrl}/api/kanban/columns`);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ name: 'Review', color: '#aabbcc' });
+    expect(request.request.body).toEqual({ name: 'Review', color: '#aabbcc', priority: LanePriority.FAIL });
     request.flush({
       data: {
         id: 'custom-lane',
         name: 'Review',
         color: '#aabbcc',
+        priority: LanePriority.FAIL,
         status: 'active',
         count: 0,
         tickets: [],
@@ -195,16 +240,24 @@ describe('KanbanComponent linked card', () => {
     component.editColumn(lane);
     const dialogRef = laneDialog();
     const closed = firstValueFrom(dialogRef.afterClosed());
-    dialogRef.componentInstance.columnForm.setValue({ name: 'Updated', color: '#aabbcc' });
+    dialogRef.componentInstance.columnForm.patchValue({ name: 'Updated', color: '#aabbcc' });
+    fixture.detectChanges();
+    const priorityOptions = document.querySelectorAll<HTMLLabelElement>('.lane-priority-option');
+    expect(priorityOptions).toHaveLength(3);
+    expect(priorityOptions[0].querySelector('input')?.checked).toBe(true);
+    priorityOptions[2].querySelector('input')!.click();
     dialogRef.componentInstance.saveColumn();
     const request = http.expectOne(`${environment.apiBaseUrl}/api/kanban/columns/todo`);
     expect(request.request.method).toBe('PUT');
-    request.flush({ data: { ...lane, name: 'Updated', color: '#aabbcc', tickets: [] } });
+    expect(request.request.body.priority).toBe(LanePriority.COMPLETE);
+    request.flush({ data: { ...lane, name: 'Updated', color: '#aabbcc', priority: LanePriority.COMPLETE, tickets: [] } });
     await closed;
     expect(lane.name).toBe('Updated');
     expect(lane.color).toBe('#aabbcc');
+    expect(lane.priority).toBe(LanePriority.COMPLETE);
     expect(lane.tickets).toBe(tickets);
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.kanban-column').classList.contains('kanban-column-complete')).toBe(true);
     expect(fixture.nativeElement.querySelector('.column-dot').style.backgroundColor).toBe(
       'rgb(170, 187, 204)',
     );
@@ -241,7 +294,7 @@ describe('KanbanComponent linked card', () => {
     component.editColumn();
     const dialogRef = laneDialog();
     const modal = dialogRef.componentInstance;
-    modal.columnForm.setValue({ name: 'Draft', color: '#123abc' });
+    modal.columnForm.patchValue({ name: 'Draft', color: '#123abc' });
     modal.saveColumn();
     expect(dialogRef.disableClose).toBe(true);
     http
@@ -259,7 +312,7 @@ describe('KanbanComponent linked card', () => {
     const component = loadLane().componentInstance;
     component.editColumn();
     const modal = laneDialog().componentInstance;
-    modal.columnForm.setValue({ name: '   ', color: '#123abc' });
+    modal.columnForm.patchValue({ name: '   ', color: '#123abc' });
     modal.saveColumn();
     expect(modal.columnForm.controls.name.invalid).toBe(true);
     expect(modal.columnForm.controls.name.touched).toBe(true);

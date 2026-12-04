@@ -114,6 +114,62 @@
   font: inherit;
 }
 
+.lane-priority-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    font-weight: 600;
+  }
+}
+
+.lane-priority-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lane-priority-option {
+  position: relative;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .lane-priority-field:disabled .lane-priority-option {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  span {
+    @apply bg-surface-container-high border border-outline-variant text-on-surface-variant;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    border-radius: 12px;
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  input:checked + span {
+    @apply bg-primary/10 border-primary text-primary;
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+}
+
 .lane-actions {
   @apply border-t border-outline-variant;
   display: flex;
@@ -216,7 +272,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lane-button,
-  .lane-close {
+  .lane-close,
+  .lane-priority-option span {
     transition: none;
   }
 

@@ -1,0 +1,227 @@
+@reference '../../../../tailwind.css';
+
+:host {
+  display: contents;
+}
+.options-dialog {
+  @apply bg-surface-container border border-outline-variant text-on-surface;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+  border-radius: 20px;
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  font-size: 14px;
+}
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dialog-header h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+.dialog-header p,
+.empty {
+  @apply text-on-surface-variant;
+  margin: 0;
+}
+.categories {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.categories button,
+.secondary-button {
+  @apply text-on-surface bg-surface-container-high hover:bg-surface-container-highest;
+}
+.categories button,
+.secondary-button,
+.primary-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.categories button.selected {
+  @apply bg-primary/20 text-primary;
+}
+.options-list {
+  @apply border border-outline-variant;
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 213px;
+}
+.option-row {
+  @apply border-outline-variant;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 14px;
+}
+.option-row + .option-row {
+  border-top-width: 1px;
+}
+.option-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.option-icon {
+  @apply text-on-surface-variant;
+  font-size: 20px;
+}
+.icon-button {
+  @apply text-on-surface-variant hover:bg-surface-container-highest;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.icon-button.delete {
+  @apply text-error;
+}
+.empty {
+  padding: 20px 14px;
+}
+.option-form {
+  @apply border-t border-outline-variant;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 20px;
+}
+.option-form h3 {
+  font-weight: 600;
+  font-size: 16px;
+}
+.option-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+.option-form input {
+  @apply bg-surface-container-high border border-outline-variant text-on-surface;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 10px;
+  padding: 0 14px;
+}
+.icon-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.icon-field-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.icon-help {
+  @apply text-on-surface-variant;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+.icon-help .material-symbols-outlined {
+  font-size: 19px;
+}
+.icon-help:hover,
+.icon-help:focus-visible {
+  @apply bg-surface-container-highest text-on-surface;
+}
+.icon-help:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.icon-help-tooltip {
+  @apply bg-surface-container-highest border border-outline-variant text-on-surface;
+  position: absolute;
+  z-index: 1;
+  bottom: 100%;
+  left: 0;
+  width: min(250px, calc(100vw - 80px));
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  visibility: hidden;
+  pointer-events: none;
+}
+.icon-help:hover .icon-help-tooltip,
+.icon-help:focus-visible .icon-help-tooltip {
+  visibility: visible;
+}
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.primary-button {
+  @apply bg-primary text-on-primary;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 128px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+.primary-button:hover:not(:disabled) {
+  @apply bg-primary-fixed;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.24);
+  transform: translateY(-1px);
+}
+.primary-button:active:not(:disabled) {
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+  transform: translateY(0);
+}
+.error {
+  @apply text-error;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (max-width: 420px) {
+  .options-dialog {
+    padding: 18px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .primary-button {
+      transition: none;
+    }
+    .primary-button:hover:not(:disabled),
+    .primary-button:active:not(:disabled) {
+      transform: none;
+    }
+  }
+  .form-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}

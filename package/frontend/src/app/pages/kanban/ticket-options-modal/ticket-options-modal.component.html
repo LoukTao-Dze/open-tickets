@@ -1,0 +1,132 @@
+<div class="options-dialog" [attr.aria-busy]="loading">
+  <header class="dialog-header">
+    <div>
+      <h2 id="ticket-options-title">Ticket options</h2>
+      <p id="ticket-options-description">
+        Shared across all projects. Existing tickets keep their values.
+      </p>
+    </div>
+    <button
+      class="icon-button"
+      type="button"
+      aria-label="Close ticket options"
+      [disabled]="loading"
+      (click)="dialogRef.close()"
+    >
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </header>
+
+  <nav class="categories" aria-label="Option categories">
+    @for (item of categories; track item.value) {
+      <button
+        type="button"
+        [class.selected]="category === item.value"
+        [attr.aria-pressed]="category === item.value"
+        [disabled]="loading"
+        (click)="selectCategory(item.value)"
+      >
+        {{ item.label }}
+      </button>
+    }
+  </nav>
+
+  @if (error) {
+    <p class="error" role="alert">{{ error }}</p>
+    <button class="secondary-button" type="button" [disabled]="loading" (click)="loadOptions()">
+      Reload options
+    </button>
+  }
+
+  <section class="options-list" aria-label="Options">
+    @for (option of visibleOptions; track option.id) {
+      <div class="option-row">
+        @if (option.icon) {
+          <span class="material-symbols-outlined option-icon" aria-hidden="true">{{
+            option.icon
+          }}</span>
+        }
+        <span class="option-name">{{ option.label }}</span>
+        <button
+          class="icon-button"
+          type="button"
+          [disabled]="loading"
+          [attr.aria-label]="'Edit ' + option.label"
+          (click)="edit(option)"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+        </button>
+        <button
+          class="icon-button delete"
+          type="button"
+          [disabled]="loading"
+          [attr.aria-label]="'Delete ' + option.label"
+          (click)="delete(option)"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+        </button>
+      </div>
+    } @empty {
+      <p class="empty">
+        {{ loading ? 'Loading options...' : 'No options in this category. Add one below.' }}
+      </p>
+    }
+  </section>
+
+  <form class="option-form" [formGroup]="form" (ngSubmit)="save()">
+    <h3>{{ editing ? 'Edit option' : 'Add option' }}</h3>
+    <label>
+      <span>Name</span>
+      <input
+        formControlName="label"
+        maxlength="40"
+        autocomplete="off"
+        [attr.aria-invalid]="form.controls.label.touched && form.controls.label.invalid"
+      />
+      @if (form.controls.label.touched && form.controls.label.invalid) {
+        <span class="error">Enter a name of 1 to 40 characters.</span>
+      }
+    </label>
+    @if (category === 'meta') {
+      <div class="icon-field">
+        <div class="icon-field-heading">
+          <label for="ticket-option-icon">Material icon name</label>
+          <a
+            class="icon-help"
+            href="https://fonts.google.com/icons"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Browse Material Symbols on Google Fonts (opens in a new tab)"
+            aria-describedby="ticket-option-icon-help"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            <span class="icon-help-tooltip" id="ticket-option-icon-help" role="tooltip">
+              Find icon names on Google Fonts. Select to open. (click i to find Icon)
+            </span>
+          </a>
+        </div>
+        <input
+          id="ticket-option-icon"
+          formControlName="icon"
+          maxlength="80"
+          autocomplete="off"
+          placeholder="e.g. schedule"
+          [attr.aria-invalid]="form.controls.icon.touched && form.controls.icon.invalid"
+        />
+        @if (form.controls.icon.touched && form.controls.icon.invalid) {
+          <span class="error">Use lowercase letters, numbers, and underscores.</span>
+        }
+      </div>
+    }
+    <div class="form-actions">
+      @if (editing) {
+        <button class="secondary-button" type="button" [disabled]="loading" (click)="cancelEdit()">
+          Cancel edit
+        </button>
+      }
+      <button class="primary-button" type="submit" [disabled]="loading || !loaded">
+        {{ editing ? 'Save changes' : 'Add option' }}
+      </button>
+    </div>
+  </form>
+</div>

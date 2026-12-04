@@ -9,6 +9,10 @@ import {
   KanbanMeta,
   KanbanProject,
   KanbanTicket,
+  KanbanTicketOptions,
+  LanePriority,
+  TicketOption,
+  TicketOptionCategory,
 } from '../interface/kanban.interface';
 
 export interface KanbanTicketPayload {
@@ -28,6 +32,13 @@ export interface KanbanTicketPayload {
 export interface KanbanColumnPayload {
   name: string;
   color: string;
+  priority?: LanePriority;
+}
+
+export interface TicketOptionPayload {
+  category: TicketOptionCategory;
+  label: string;
+  icon: string | null;
 }
 
 export interface KanbanProjectPayload {
@@ -49,6 +60,41 @@ export class KanbanApiService {
   private readonly baseUrl = `${environment.apiBaseUrl}/api/kanban`;
 
   constructor(private readonly httpClient: HttpClient) {}
+
+  getTicketOptions(): Observable<KanbanTicketOptions> {
+    return this.httpClient
+      .get<ApiResponse<KanbanTicketOptions>>(`${this.baseUrl}/ticket-options`)
+      .pipe(map((response) => response.data));
+  }
+
+  listTicketOptions(): Observable<TicketOption[]> {
+    return this.httpClient
+      .get<ApiResponse<TicketOption[]>>(`${this.baseUrl}/ticket-options/manage`)
+      .pipe(map((response) => response.data));
+  }
+
+  createTicketOption(payload: TicketOptionPayload): Observable<TicketOption> {
+    return this.httpClient
+      .post<ApiResponse<TicketOption>>(`${this.baseUrl}/ticket-options`, payload)
+      .pipe(map((response) => response.data));
+  }
+
+  updateTicketOption(id: string, payload: TicketOptionPayload): Observable<TicketOption> {
+    return this.httpClient
+      .put<ApiResponse<TicketOption>>(
+        `${this.baseUrl}/ticket-options/${encodeURIComponent(id)}`,
+        payload,
+      )
+      .pipe(map((response) => response.data));
+  }
+
+  deleteTicketOption(id: string): Observable<{ id: string }> {
+    return this.httpClient
+      .delete<ApiResponse<{ id: string }>>(
+        `${this.baseUrl}/ticket-options/${encodeURIComponent(id)}`,
+      )
+      .pipe(map((response) => response.data));
+  }
 
   getBoard(projectId?: string): Observable<KanbanColumn[]> {
     return this.httpClient
