@@ -82,13 +82,13 @@ jobs:
   # ==========================================
   # 3. Deploy to Vercel
   # ==========================================
-  deploy:
-    name: Deploy to Vercel
+
+  deploy-frontend:
+    name: Deploy Frontend
     needs: [analyze, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
-    # Deploy only after successful CI on release branch.
-    # Pull requests must never trigger production deployment.
     if: >-
       ${{
         success() &&
@@ -98,19 +98,188 @@ jobs:
       }}
 
     steps:
-      - name: Trigger Vercel Deployment
+      - name: Trigger Vercel Frontend Deployment
+        id: trigger
         env:
-          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          FE_HOOK: ${{ secrets.VERCEL_FE_DEPLOY_HOOK_URL }}
         run: |
-          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
-            echo "Missing VERCEL_DEPLOY_HOOK_URL secret"
+          set -euo pipefail
+
+          if [ -z "$FE_HOOK" ]; then
+            echo "::error::Missing Frontend Deploy Hook URL"
             exit 1
           fi
 
-          echo "Triggering Vercel deployment..."
+          since=$(date +%s000)
+          echo "since=$since" >> "$GITHUB_OUTPUT"
 
-          curl --fail --show-error --silent \
-            --request POST \
-            "$VERCEL_DEPLOY_HOOK_URL"
+          response=$(curl --fail --show-error --silent \
+            --max-time 30 \
+            --request POST "$FE_HOOK")
 
-          echo "Vercel deployment triggered successfully!"
+          echo "Frontend job: $(echo "$response" | jq -r '.job.id // "unknown"')"
+          echo "Frontend deployment triggered."
+
+      - name: Wait for Frontend Deployment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PROJECT_ID: ${{ secrets.VERCEL_FE_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          DEPLOYMENT_SINCE: ${{ steps.trigger.outputs.since }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$PROJECT_ID" ]; then
+            echo "::error::Missing Vercel API credentials"
+            exit 1
+          fi
+
+          echo "Waiting for Frontend deployment..."
+
+          for attempt in $(seq 1 60); do
+            api_args=(
+              --data-urlencode "projectId=$PROJECT_ID"
+              --data-urlencode "target=production"
+              --data-urlencode "since=$DEPLOYMENT_SINCE"
+              --data-urlencode "sha=$GITHUB_SHA"
+              --data-urlencode "limit=10"
+            )
+
+            if [ -n "${VERCEL_TEAM_ID:-}" ]; then
+              api_args+=(--data-urlencode "teamId=$VERCEL_TEAM_ID")
+            fi
+
+            response=$(curl --fail --show-error --silent \
+              --get "https://api.vercel.com/v7/deployments" \
+              --header "Authorization: Bearer $VERCEL_TOKEN" \
+              "${api_args[@]}")
+
+            deployment=$(echo "$response" | jq -c '.deployments[0] // empty')
+
+            if [ -z "$deployment" ]; then
+              echo "Frontend deployment not found yet ($attempt/60)"
+              sleep 10
+              continue
+            fi
+
+            status=$(echo "$deployment" | jq -r '.readyState // .state // "UNKNOWN"')
+            echo "Frontend status: $status ($attempt/60)"
+
+            case "$status" in
+              READY)
+                echo "Frontend deployment succeeded!"
+                echo "$deployment" | jq -r '"URL: https://" + .url'
+                exit 0
+                ;;
+              ERROR|CANCELED|BLOCKED|DELETED)
+                echo "::error::Frontend deployment failed: $status"
+                echo "$deployment" | jq '{errorCode, errorMessage}'
+                exit 1
+                ;;
+              *)
+                sleep 10
+                ;;
+            esac
+          done
+
+          echo "::error::Frontend deployment timed out"
+          exit 1
+
+  deploy-backend:
+    name: Deploy Backend
+    needs: [analyze, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    if: >-
+      ${{
+        success() &&
+        github.ref == 'refs/heads/release' &&
+        (github.event_name == 'push' ||
+         github.event_name == 'workflow_dispatch')
+      }}
+
+    steps:
+      - name: Trigger Vercel Backend Deployment
+        id: trigger
+        env:
+          BE_HOOK: ${{ secrets.VERCEL_BE_DEPLOY_HOOK_URL }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$BE_HOOK" ]; then
+            echo "::error::Missing Backend Deploy Hook URL"
+            exit 1
+          fi
+
+          since=$(date +%s000)
+          echo "since=$since" >> "$GITHUB_OUTPUT"
+
+          response=$(curl --fail --show-error --silent \
+            --max-time 30 \
+            --request POST "$BE_HOOK")
+
+          echo "Backend job: $(echo "$response" | jq -r '.job.id // "unknown"')"
+          echo "Backend deployment triggered."
+
+      - name: Wait for Backend Deployment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PROJECT_ID: ${{ secrets.VERCEL_BE_PROJECT_ID }}
+          DEPLOYMENT_SINCE: ${{ steps.trigger.outputs.since }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$PROJECT_ID" ]; then
+            echo "::error::Missing Vercel API credentials"
+            exit 1
+          fi
+
+          echo "Waiting for Backend deployment..."
+
+          for attempt in $(seq 1 60); do
+            api_args=(
+              --data-urlencode "projectId=$PROJECT_ID"
+              --data-urlencode "target=production"
+              --data-urlencode "since=$DEPLOYMENT_SINCE"
+              --data-urlencode "sha=$GITHUB_SHA"
+              --data-urlencode "limit=10"
+            )
+
+            response=$(curl --fail --show-error --silent \
+              --get "https://api.vercel.com/v7/deployments" \
+              --header "Authorization: Bearer $VERCEL_TOKEN" \
+              "${api_args[@]}")
+
+            deployment=$(echo "$response" | jq -c '.deployments[0] // empty')
+
+            if [ -z "$deployment" ]; then
+              echo "Backend deployment not found yet ($attempt/60)"
+              sleep 10
+              continue
+            fi
+
+            status=$(echo "$deployment" | jq -r '.readyState // .state // "UNKNOWN"')
+            echo "Backend status: $status ($attempt/60)"
+
+            case "$status" in
+              READY)
+                echo "Backend deployment succeeded!"
+                echo "$deployment" | jq -r '"URL: https://" + .url'
+                exit 0
+                ;;
+              ERROR|CANCELED|BLOCKED|DELETED)
+                echo "::error::Backend deployment failed: $status"
+                echo "$deployment" | jq '{errorCode, errorMessage}'
+                exit 1
+                ;;
+              *)
+                sleep 10
+                ;;
+            esac
+          done
+
+          echo "::error::Backend deployment timed out"
+          exit 1
