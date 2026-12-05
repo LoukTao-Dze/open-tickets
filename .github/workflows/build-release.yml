@@ -227,6 +227,7 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           PROJECT_ID: ${{ secrets.VERCEL_BE_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
           DEPLOYMENT_SINCE: ${{ steps.trigger.outputs.since }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
@@ -247,6 +248,10 @@ jobs:
               --data-urlencode "sha=$GITHUB_SHA"
               --data-urlencode "limit=10"
             )
+
+            if [ -n "${VERCEL_TEAM_ID:-}" ]; then
+              api_args+=(--data-urlencode "teamId=$VERCEL_TEAM_ID")
+            fi
 
             response=$(curl --fail --show-error --silent \
               --get "https://api.vercel.com/v7/deployments" \
