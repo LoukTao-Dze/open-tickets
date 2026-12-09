@@ -66,6 +66,12 @@
   }
 }
 
+@each $size in 12, 16, 18, 20, 24, 28, 32, 64 {
+  :host ::ng-deep .sticky-note-content .sticky-note-font-size-#{$size} {
+    font-size: #{$size}px;
+  }
+}
+
 .sticky-note-toolbar {
   position: absolute;
   top: -2.75rem;

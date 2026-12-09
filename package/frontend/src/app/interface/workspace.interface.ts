@@ -87,6 +87,15 @@ export interface Whiteboard {
   items: WorkspaceCanvasItem[];
 }
 
+export interface WorkspaceProject {
+  id: string;
+  name: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+  default: boolean;
+}
+
 export type CanvasConnectionAnchor = 'top' | 'right' | 'bottom' | 'left';
 
 export interface CanvasConnection {
@@ -100,4 +109,37 @@ export interface CanvasConnection {
   targetAnchor: CanvasConnectionAnchor | null;
   color: string;
   strokeWidth: number;
+}
+
+export interface SaveCanvasItemResponse {
+  data: {
+    id: number;
+  };
+}
+
+export interface ViewportState {
+  boardId: string;
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+export interface CanvasPoint {
+  x: number;
+  y: number;
+}
+
+export interface CanvasBounds extends CanvasPoint {
+  width: number;
+  height: number;
+}
+
+export interface ConnectionPath {
+  id: number | 'preview';
+  path: string;
+  connection: CanvasConnection;
+  color: string;
+  strokeWidth: number;
+  markerSize: number;
+  selected: boolean;
 }
