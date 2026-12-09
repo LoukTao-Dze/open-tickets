@@ -29,21 +29,23 @@
       class="sticky-note-toolbar"
       role="toolbar"
       aria-label="Text formatting"
-      (pointerdown)="onToolbarMouseDown($event)"
+      (pointerdown)="onToolbarMouseDown($event, contentInput)"
     >
       <label class="sticky-note-toolbar-size" for="sticky-note-font-size">
         <span class="sr-only">Font size</span>
         <select
+          #fontSizeSelect
           id="sticky-note-font-size"
-          [value]="note.fontSize ?? contentFontSize"
-          (change)="setContentFontSize($any($event.target).value, contentInput)"
+          [value]="selectedFontSize"
+          (change)="
+            setContentFontSize(fontSizeSelect.value, contentInput);
+            fontSizeSelect.value = selectedFontSize.toString()
+          "
           (blur)="stopEditing($event)"
-          aria-label="Font size"
         >
+          <option value="" disabled>Font size</option>
           @for (size of fontSizeOptions; track size) {
-            <option [value]="size" [selected]="size === (note.fontSize ?? contentFontSize)">
-              {{ size }} px
-            </option>
+            <option [value]="size">{{ size }} px</option>
           }
         </select>
       </label>
@@ -111,6 +113,15 @@
       >
         <span class="material-symbols-outlined">flip_to_back</span>
       </button>
+      <button
+        class="sticky-note-toolbar-button"
+        [class.is-active]="note.rotation !== 0"
+        type="button"
+        aria-label="Reset rotation"
+        (click)="$event.stopPropagation(); toggleRotation()"
+      >
+        <span class="material-symbols-outlined">rotate_left</span>
+      </button>
     </div>
   }
   <div
@@ -119,16 +130,24 @@
     [class.on-focus]="isContentEditing"
     [class.is-empty]="!note.content"
     [attr.contenteditable]="isContentEditing"
-    [style.fontSize.px]="contentFontSize"
     [style.color]="note.textColor"
+    [style.fontSize.px]="note.fontSize"
     [innerHTML]="note.content"
     (input)="onContentInput(contentInput.innerHTML, contentInput)"
     (pointerdown)="onContentMouseDown($event)"
     (dblclick)="startEditing(contentInput)"
     (blur)="stopEditing($event)"
-    (mouseup)="updateActiveFormats()"
-    (keyup)="updateActiveFormats()"
-  ></div>
+    (mouseup)="onContentSelectionChange(contentInput)"
+    (keyup)="onContentSelectionChange(contentInput)"
+  >
+    <!-- <b>selector:b{{ note.content }}</b>
+    <i>selector:i{{ note.content }}</i>
+    <u>selector:u{{ note.content }}</u>
+    <samp>selector:samp{{ note.content }}</samp>
+    <mark>selector:mark{{ note.content }}</mark>
+    <s>selector:s{{ note.content }}</s> -->
+  </div>
+
   <div class="sticky-note-icon">
     <span class="material-symbols-outlined">{{ note.icon }}</span>
   </div>

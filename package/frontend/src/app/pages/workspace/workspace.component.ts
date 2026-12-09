@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
 import { StickyNoteComponent } from './sticky-note/sticky-note.component';
 import { UploadedImageComponent } from './uploaded-image/uploaded-image.component';
 import { CodeSnippetComponent } from './code-snippet/code-snippet.component';
@@ -20,18 +19,49 @@ import { MarkdownComponent } from './markdown/markdown.component';
 import { ToolHubsComponent, InsertToolEvent } from './tool-hubs/tool-hubs.component';
 import { EnumWorkspaceItemType } from '../../enum/workspace.enum';
 import {
+  CanvasBounds,
   CanvasConnectionAnchor,
   CanvasConnection,
+  CanvasPoint,
+  ConnectionPath,
+  ViewportState,
   Whiteboard,
   WorkspaceCanvasItem,
   WorkspaceGroup,
 } from '../../interface/workspace.interface';
-import { environment } from '../../../environments/environment';
-import { finalize, firstValueFrom, forkJoin, map, switchMap } from 'rxjs';
+import { finalize, firstValueFrom, switchMap, map } from 'rxjs';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { AuthService } from '../../services/auth.service';
+import { WorkspaceService } from '../../services/workspace.service';
 import { isReadOnlyRole } from '../../shared/editor-roles';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import {
+  CONNECTION_ANCHOR_HIT_RADIUS,
+  CONNECTION_ANCHORS,
+  DEFAULT_CODE_SNIPPET_FILE_NAME,
+  DEFAULT_CODE_SNIPPET_HEIGHT,
+  DEFAULT_CODE_SNIPPET_LANGUAGE,
+  DEFAULT_CODE_SNIPPET_WIDTH,
+  DEFAULT_GROUP_COLOR,
+  DEFAULT_LINK_HEIGHT,
+  DEFAULT_LINK_WIDTH,
+  DEFAULT_MARKDOWN_CONTENT,
+  DEFAULT_MARKDOWN_HEIGHT,
+  DEFAULT_MARKDOWN_WIDTH,
+  DEFAULT_TEXT_COLOR,
+  DEFAULT_TEXT_FONT_SIZE,
+  DEFAULT_TEXT_HEIGHT,
+  DEFAULT_TEXT_WIDTH,
+  GROUP_PADDING,
+  MAX_ZOOM,
+  MAX_ZOOM_WHEEL_DELTA,
+  MIN_ZOOM,
+  MINIMAP_BOUNDS_PADDING,
+  SAVE_WHITEBOARD_DELAY_MS,
+  STICKY_NOTE_SIZE,
+  ZOOM_STEP,
+  ZOOM_WHEEL_SENSITIVITY,
+} from './workspace.constants';
 import {
   CONNECTION_ARROW_REF_X,
   connectionAnchorOffset,
@@ -41,78 +71,6 @@ import {
   connectionArrowSizeForDistance,
   routeCanvasConnection,
 } from './connection-routing.util';
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 2;
-const ZOOM_STEP = 0.1;
-/**
- * @const ZOOM_WHEEL_SENSITIVITY
- * Proportional to wheel/pinch delta so zoom speed matches gesture speed
- */
-const ZOOM_WHEEL_SENSITIVITY = 0.005;
-const MAX_ZOOM_WHEEL_DELTA = 80;
-// world-space margin kept around board content so items never touch the minimap edge
-const MINIMAP_BOUNDS_PADDING = 200;
-
-const STICKY_NOTE_SIZE = 200;
-const DEFAULT_TEXT_FONT_SIZE = 20;
-const DEFAULT_TEXT_COLOR = '#dfe2eb';
-const DEFAULT_TEXT_WIDTH = 200;
-const DEFAULT_TEXT_HEIGHT = 60;
-const DEFAULT_LINK_WIDTH = 256;
-const DEFAULT_LINK_HEIGHT = 64;
-const DEFAULT_CODE_SNIPPET_WIDTH = 320;
-const DEFAULT_CODE_SNIPPET_HEIGHT = 200;
-const DEFAULT_CODE_SNIPPET_FILE_NAME = 'untitled';
-const DEFAULT_CODE_SNIPPET_LANGUAGE = 'typescript';
-const SAVE_WHITEBOARD_DELAY_MS = 500;
-const SAVE_CANVAS_ITEM_ENDPOINT = `${environment.apiBaseUrl}/api/canvas/save-canvas-item`;
-const GET_CANVAS_ITEM_ENDPOINT = `${environment.apiBaseUrl}/api/canvas/get-canvas-item`;
-const CANVAS_CONNECTIONS_ENDPOINT = `${environment.apiBaseUrl}/api/canvas/connections`;
-const UPDATE_CANVAS_CONNECTION_ENDPOINT = `${CANVAS_CONNECTIONS_ENDPOINT}/update`;
-const DELETE_CANVAS_CONNECTION_ENDPOINT = `${CANVAS_CONNECTIONS_ENDPOINT}/delete`;
-const DELETE_CANVAS_ITEMS_ENDPOINT = `${environment.apiBaseUrl}/api/canvas/delete-canvas-items`;
-const CANVAS_GROUPS_ENDPOINT = `${environment.apiBaseUrl}/api/canvas/groups`;
-const GROUP_PADDING = 24;
-const DEFAULT_GROUP_COLOR = '#414752';
-const GET_ALL_PROJECTS_ENDPOINT = `${environment.apiBaseUrl}/api/projects`;
-const DEFAULT_MARKDOWN_WIDTH = 360;
-const DEFAULT_MARKDOWN_HEIGHT = 280;
-const DEFAULT_MARKDOWN_CONTENT = '# Untitled\n\nWrite **Markdown** here.';
-const CONNECTION_ANCHORS: CanvasConnectionAnchor[] = ['top', 'right', 'bottom', 'left'];
-const CONNECTION_ANCHOR_HIT_RADIUS = 12;
-
-interface SaveCanvasItemResponse {
-  data: {
-    id: number;
-  };
-}
-
-interface ViewportState {
-  boardId: string;
-  zoom: number;
-  panX: number;
-  panY: number;
-}
-
-interface CanvasPoint {
-  x: number;
-  y: number;
-}
-
-interface CanvasBounds extends CanvasPoint {
-  width: number;
-  height: number;
-}
-
-interface ConnectionPath {
-  id: number | 'preview';
-  path: string;
-  connection: CanvasConnection;
-  color: string;
-  strokeWidth: number;
-  markerSize: number;
-  selected: boolean;
-}
 
 @Component({
   selector: 'app-workspace',
@@ -137,8 +95,7 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
   @ViewChild('viewport', { static: true }) viewportRef!: ElementRef<HTMLDivElement>;
   @ViewChild('miniMap', { static: true }) miniMapRef!: ElementRef<HTMLDivElement>;
 
-  private readonly http = inject(HttpClient);
-
+  private readonly workspaceService = inject(WorkspaceService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
@@ -221,8 +178,7 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
 
   get isSelecting(): boolean {
     return (
-      !!this.selectionBounds &&
-      (this.selectionBounds.width > 0 || this.selectionBounds.height > 0)
+      !!this.selectionBounds && (this.selectionBounds.width > 0 || this.selectionBounds.height > 0)
     );
   }
 
@@ -399,18 +355,11 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     if (!this.isOnInit) {
       this.isLoading = true;
     }
-    this.http
-      .get(GET_ALL_PROJECTS_ENDPOINT)
+    this.workspaceService
+      .getProjects()
       .pipe(
         switchMap((res) => {
-          const projects = (res as any)?.data as {
-            id: string;
-            name: string;
-            description: string;
-            created_at: string;
-            updated_at: string;
-            default: boolean;
-          }[];
+          const projects = res.data;
           const whiteboards = projects
             .map((project) => ({
               id: project.id,
@@ -427,19 +376,9 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
             )?.id ??
             projects[0]?.id ??
             '';
-          const params = { projectId: selectedWhiteboardId };
-          return forkJoin({
-            items: this.http.get<{ data: WorkspaceCanvasItem[] }>(GET_CANVAS_ITEM_ENDPOINT, {
-              params,
-            }),
-            connections: this.http.get<{ data: CanvasConnection[] }>(CANVAS_CONNECTIONS_ENDPOINT, {
-              params,
-            }),
-            groups: this.http.get<{ data: WorkspaceGroup[]; canEdit: boolean }>(
-              CANVAS_GROUPS_ENDPOINT,
-              { params },
-            ),
-          }).pipe(map((response) => ({ ...response, whiteboards, selectedWhiteboardId })));
+          return this.workspaceService
+            .getWorkspace(selectedWhiteboardId)
+            .pipe(map((response) => ({ ...response, whiteboards, selectedWhiteboardId })));
         }),
         finalize(() => {
           if (preserveViewport) {
@@ -474,13 +413,8 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
           this.whiteboards.forEach((board) => {
             board.items = itemsByProject.get(board.id) ?? [];
           });
-          if (!this.isOnInit) {
-            this.isLoading = false;
-          }
+          this.isLoading = false;
           this.cdr.markForCheck();
-          if (this.isOnInit) {
-            this.isOnInit = false;
-          }
         },
         error: (err) => {
           this.isLoading = false;
@@ -580,10 +514,7 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     try {
       await this.prepareSelection(items);
       const response = await firstValueFrom(
-        this.http.post<{ deletedCount: number }>(DELETE_CANVAS_ITEMS_ENDPOINT, {
-          projectId: board.id,
-          items: this.itemReferences(items),
-        }),
+        this.workspaceService.deleteCanvasItems(board.id, this.itemReferences(items)),
       );
       if (response.deletedCount !== items.length) throw new Error('Unexpected deleted item count');
       board.items = board.items.filter((item) => !items.includes(item));
@@ -682,12 +613,12 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     this.actionError = '';
     try {
       const { data } = await firstValueFrom(
-        this.http.post<{ data: WorkspaceGroup }>(`${CANVAS_GROUPS_ENDPOINT}/update`, {
-          projectId: group.project_id,
-          groupId: group.id,
-          name: this.groupName.trim(),
-          color: this.groupColor,
-        }),
+        this.workspaceService.updateGroup(
+          group.project_id,
+          group,
+          this.groupName.trim(),
+          this.groupColor,
+        ),
       );
       this.groups = this.groups.map((candidate) => (candidate.id === data.id ? data : candidate));
       this.cancelGroupEditor();
@@ -707,10 +638,7 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     try {
       await this.flushItemSaves();
       const response = await firstValueFrom(
-        this.http.post<{ groupId: number }>(`${CANVAS_GROUPS_ENDPOINT}/ungroup`, {
-          projectId: group.project_id,
-          groupId: group.id,
-        }),
+        this.workspaceService.ungroup(group.project_id, group.id),
       );
       if (response.groupId !== group.id) throw new Error('Unexpected ungrouped group ID');
       for (const item of board.items) {
@@ -776,11 +704,11 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     try {
       await this.prepareSelection(items);
       const response = await firstValueFrom(
-        this.http.post<{ data: WorkspaceGroup }>(CANVAS_GROUPS_ENDPOINT, {
-          projectId: this.activeWhiteboard.id,
-          items: this.itemReferences(items),
+        this.workspaceService.createGroup(
+          this.activeWhiteboard.id,
+          this.itemReferences(items),
           name,
-        }),
+        ),
       );
       for (const item of items) item.groupId = response.data.id;
       this.groups.push(response.data);
@@ -819,17 +747,13 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     const dy = first.item.y - first.y;
     if (!dx && !dy) return;
     this.isSelectionBusy = true;
+    this.isCanvasLoading = true;
     this.actionError = '';
     try {
       if (cancelled) return;
       await this.flushItemSaves(drag.positions);
       await firstValueFrom(
-        this.http.post(`${CANVAS_GROUPS_ENDPOINT}/move`, {
-          projectId: drag.group.project_id,
-          groupId: drag.group.id,
-          dx,
-          dy,
-        }),
+        this.workspaceService.moveGroup(drag.group.project_id, drag.group.id, dx, dy),
       );
     } catch (error) {
       this.restoreGroupPositions(drag.positions);
@@ -837,6 +761,7 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     } finally {
       if (cancelled) this.restoreGroupPositions(drag.positions);
       this.isSelectionBusy = false;
+      this.isCanvasLoading = false;
       this.cdr.markForCheck();
     }
   }
@@ -888,10 +813,10 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     const request = (async () => {
       if (previous) await previous;
       const response = await firstValueFrom(
-        this.http.post<SaveCanvasItemResponse>(SAVE_CANVAS_ITEM_ENDPOINT, {
+        this.workspaceService.saveCanvasItem({
           ...payload,
           id: item.id,
-        }),
+        } as WorkspaceCanvasItem),
       );
       if (!Number.isSafeInteger(response.data.id) || response.data.id <= 0) {
         throw new Error('Invalid saved canvas item id');
@@ -1428,12 +1353,12 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
     this.actionError = '';
     try {
       const { data } = await firstValueFrom(
-        this.http.post<{ data: CanvasConnection }>(UPDATE_CANVAS_CONNECTION_ENDPOINT, {
-          projectId: this.activeWhiteboard.id,
-          connectionId: connection.id,
-          color: this.connectionColorDraft,
-          strokeWidth: this.connectionStrokeWidthDraft,
-        }),
+        this.workspaceService.updateConnection(
+          this.activeWhiteboard.id,
+          connection.id,
+          this.connectionColorDraft,
+          this.connectionStrokeWidthDraft,
+        ),
       );
       if (data.id !== connection.id) {
         throw new Error('Unexpected updated canvas connection id');
@@ -1466,10 +1391,7 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
       );
       if (!confirmed) return;
       const response = await firstValueFrom(
-        this.http.post<{ id: number }>(DELETE_CANVAS_CONNECTION_ENDPOINT, {
-          projectId: this.activeWhiteboard.id,
-          connectionId: connection.id,
-        }),
+        this.workspaceService.deleteConnection(this.activeWhiteboard.id, connection.id),
       );
       if (response.id !== connection.id) {
         throw new Error('Unexpected deleted canvas connection id');
@@ -1501,7 +1423,7 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
       await this.prepareSelection([source, target]);
       if (!source.id || !target.id) throw new Error('Canvas items must be saved before linking');
       const { data } = await firstValueFrom(
-        this.http.post<{ data: CanvasConnection }>(CANVAS_CONNECTIONS_ENDPOINT, {
+        this.workspaceService.createConnection({
           projectId: this.activeWhiteboard.id,
           sourceItemId: source.id,
           sourceItemType: source.type,
@@ -1549,8 +1471,8 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
         const randomNumberMinus3To3 = (): number => {
           return Math.floor(Math.random() * 7) - 3;
         };
+
         return {
-          // id: this.getItemId(EnumWorkspaceItemType.STICKY_NOTE),
           projectId,
           type: EnumWorkspaceItemType.STICKY_NOTE,
           x: center.x - STICKY_NOTE_SIZE / 2,
@@ -1568,7 +1490,6 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
       }
       case EnumWorkspaceItemType.TEXT:
         return {
-          // id: this.getItemId(EnumWorkspaceItemType.TEXT),
           projectId,
           type: EnumWorkspaceItemType.TEXT,
           x: center.x - DEFAULT_TEXT_WIDTH / 2,
@@ -1582,7 +1503,6 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
         };
       case EnumWorkspaceItemType.LINK:
         return {
-          // id: this.getItemId(EnumWorkspaceItemType.LINK),
           projectId,
           type: EnumWorkspaceItemType.LINK,
           x: center.x - DEFAULT_LINK_WIDTH / 2,
@@ -1595,7 +1515,6 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
         };
       case EnumWorkspaceItemType.CODE_SNIPPET:
         return {
-          // id: this.getItemId(EnumWorkspaceItemType.CODE_SNIPPET),
           projectId,
           type: EnumWorkspaceItemType.CODE_SNIPPET,
           x: center.x - DEFAULT_CODE_SNIPPET_WIDTH / 2,
@@ -1620,7 +1539,6 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
         };
       case EnumWorkspaceItemType.IMAGE:
         return {
-          // id: this.getItemId(EnumWorkspaceItemType.IMAGE),
           projectId,
           type: EnumWorkspaceItemType.IMAGE,
           x: center.x - 100,

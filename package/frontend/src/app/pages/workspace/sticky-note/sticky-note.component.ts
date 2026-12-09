@@ -56,6 +56,7 @@ export class StickyNoteComponent {
   isItalicActive = false;
   isUnderlineActive = false;
   isBack = false;
+  selectedFontSize: number = FONT_SIZE_OPTIONS[3];
 
   private readonly cdr = inject(ChangeDetectorRef);
   private isResizing = false;
@@ -137,9 +138,64 @@ export class StickyNoteComponent {
   }
 
   setContentFontSize(value: string, contentEl: HTMLElement) {
-    this.note.fontSize = Number(value);
-    // restore focus/selection to the content so it doesn't look cleared after using the select
-    queueMicrotask(() => this.restoreContentSelection(contentEl));
+    const fontSize = Number(value);
+    if (!this.fontSizeOptions.some((option) => option === fontSize)) {
+      return;
+    }
+
+    this.restoreContentSelection(contentEl);
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    if (!contentEl.contains(range.startContainer) || !contentEl.contains(range.endContainer)) {
+      return;
+    }
+
+    const walker = document.createTreeWalker(contentEl, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    while (walker.nextNode()) {
+      const textNode = walker.currentNode as Text;
+      if (range.intersectsNode(textNode)) {
+        textNodes.push(textNode);
+      }
+    }
+
+    const formattedNodes: HTMLElement[] = [];
+    for (const textNode of textNodes) {
+      const start = range.startContainer === textNode ? range.startOffset : 0;
+      const end = range.endContainer === textNode ? range.endOffset : textNode.length;
+      if (start === end) {
+        continue;
+      }
+      const textRange = document.createRange();
+      textRange.setStart(textNode, start);
+      textRange.setEnd(textNode, end);
+      const formattedNode = document.createElement('span');
+      formattedNode.className = `sticky-note-font-size-${fontSize}`;
+      textRange.surroundContents(formattedNode);
+      formattedNodes.push(formattedNode);
+    }
+
+    if (!formattedNodes.length) {
+      return;
+    }
+
+    contentEl.normalize();
+    const formattedRange = document.createRange();
+    formattedRange.setStartBefore(formattedNodes[0]);
+    formattedRange.setEndAfter(formattedNodes[formattedNodes.length - 1]);
+    selection.removeAllRanges();
+    selection.addRange(formattedRange);
+    this.savedContentRange = formattedRange.cloneRange();
+    this.selectedFontSize = fontSize;
+    const selectionPoints = this.getContentSelection(contentEl);
+    this.note.content = contentEl.innerHTML;
+    if (selectionPoints) {
+      setTimeout(() => this.restoreContentSelectionPoints(contentEl, selectionPoints));
+    }
   }
 
   toggleColorPicker() {
@@ -158,13 +214,20 @@ export class StickyNoteComponent {
     this.note.zIndex = this.note.isBack ? 0 : this.note.zIndex;
   }
 
+  toggleRotation() {
+    const randomNumberMinus3To3 = (): number => {
+      const randomNumber = Math.floor(Math.random() * 6) - 3;
+      return randomNumber < 0 ? randomNumber : randomNumber + 1;
+    };
+    this.note.rotation = this.note.rotation === 0 ? randomNumberMinus3To3() : 0;
+  }
+
   /** Applies bold/italic/underline to the current text selection inside the note content. */
   applyFormat(command: 'bold' | 'italic' | 'underline', contentEl: HTMLElement) {
     this.restoreContentSelection(contentEl);
     document.execCommand(command);
     this.note.content = contentEl.innerHTML;
     this.updateActiveFormats();
-
     const selection = this.getContentSelection(contentEl);
     if (selection) {
       setTimeout(() => this.restoreContentSelectionPoints(contentEl, selection));
@@ -178,9 +241,15 @@ export class StickyNoteComponent {
     this.isBack = this.note?.isBack || false;
   }
 
-  onToolbarMouseDown(event: PointerEvent) {
+  onContentSelectionChange(contentEl: HTMLElement) {
+    this.saveContentSelection(contentEl);
+    this.selectedFontSize = FONT_SIZE_OPTIONS[3];
+    this.updateActiveFormats();
+  }
+
+  onToolbarMouseDown(event: PointerEvent, contentEl: HTMLElement) {
     event.stopPropagation();
-    this.saveContentSelection();
+    this.saveContentSelection(contentEl);
 
     // don't preventDefault on the <select> itself, or the browser won't open its dropdown
     if ((event.target as HTMLElement).tagName !== 'SELECT') {
@@ -189,10 +258,18 @@ export class StickyNoteComponent {
   }
 
   /** Remembers the current text selection so it can survive focus moving to a toolbar control. */
-  private saveContentSelection() {
+  private saveContentSelection(contentEl: HTMLElement) {
     const selection = window.getSelection();
-    if (selection && selection.rangeCount > 0 && !selection.isCollapsed) {
+    if (
+      selection &&
+      selection.rangeCount > 0 &&
+      !selection.isCollapsed &&
+      contentEl.contains(selection.getRangeAt(0).startContainer) &&
+      contentEl.contains(selection.getRangeAt(0).endContainer)
+    ) {
       this.savedContentRange = selection.getRangeAt(0).cloneRange();
+    } else {
+      this.savedContentRange = null;
     }
   }
 
@@ -200,7 +277,11 @@ export class StickyNoteComponent {
   private restoreContentSelection(contentEl: HTMLElement) {
     contentEl.focus();
 
-    if (!this.savedContentRange) {
+    if (
+      !this.savedContentRange ||
+      !contentEl.contains(this.savedContentRange.startContainer) ||
+      !contentEl.contains(this.savedContentRange.endContainer)
+    ) {
       return;
     }
 
@@ -271,6 +352,7 @@ export class StickyNoteComponent {
     const selection = window.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
+    this.savedContentRange = range.collapsed ? null : range.cloneRange();
     this.updateActiveFormats();
   }
 
@@ -278,6 +360,8 @@ export class StickyNoteComponent {
     if (this.isContentEditing) {
       event.stopPropagation();
     }
+    this.savedContentRange = null;
+    this.selectedFontSize = FONT_SIZE_OPTIONS[3];
   }
 
   startEditing(contentEl: HTMLElement) {
