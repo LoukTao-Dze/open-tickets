@@ -143,48 +143,50 @@ describe('StickyNoteComponent', () => {
     expect(component.note.fontSize).toBe(16);
   });
 
-  it('stores text offsets for a selection across formatted nodes', () => {
+  it.each([false, true])('preserves a selection across formatted nodes (backward: %s)', (backward) => {
     const component = fixture.componentInstance;
     const content: HTMLElement = fixture.nativeElement.querySelector('.sticky-note-content');
     const formattedText = document.createElement('strong');
     formattedText.textContent = 'world';
     content.append(formattedText);
-
-    const range = document.createRange();
-    range.setStart(content.firstChild!, 2);
-    range.setEnd(formattedText.firstChild!, 3);
+    vi.spyOn(component, 'updateActiveFormats').mockImplementation(() => {});
     const selection = window.getSelection()!;
+    if (backward) {
+      selection.setBaseAndExtent(formattedText.firstChild!, 3, content.firstChild!, 2);
+    } else {
+      selection.setBaseAndExtent(content.firstChild!, 2, formattedText.firstChild!, 3);
+    }
+    content.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     selection.removeAllRanges();
-    selection.addRange(range);
-    document.dispatchEvent(new Event('selectionchange'));
 
-    expect(component.contentSelection).toEqual({ start: 2, end: 8 });
-
-    selection.setBaseAndExtent(formattedText.firstChild!, 3, content.firstChild!, 2);
-    document.dispatchEvent(new Event('selectionchange'));
-    expect(component.contentSelection).toEqual({ start: 2, end: 8 });
+    component.setContentFontSize('24', content);
+    expect([...content.querySelectorAll('.sticky-note-font-size-24')].map((node) => node.textContent))
+      .toEqual(['llo', 'wor']);
   });
 
-  it('clears the stored selection when the caret is collapsed or outside the note', () => {
+  it.each(['collapsed', 'outside'])('clears the saved selection when it is %s', (selectionType) => {
     const component = fixture.componentInstance;
     const content: HTMLElement = fixture.nativeElement.querySelector('.sticky-note-content');
     const range = document.createRange();
     range.selectNodeContents(content);
+    vi.spyOn(component, 'updateActiveFormats').mockImplementation(() => {});
     const selection = window.getSelection()!;
     selection.removeAllRanges();
     selection.addRange(range);
-    document.dispatchEvent(new Event('selectionchange'));
-    expect(component.contentSelection).toEqual({ start: 0, end: 5 });
+    content.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 
-    selection.collapse(content.firstChild!, 1);
-    document.dispatchEvent(new Event('selectionchange'));
-    expect(component.contentSelection).toBeNull();
+    if (selectionType === 'collapsed') {
+      selection.collapse(content.firstChild!, 1);
+    } else {
+      range.selectNodeContents(fixture.nativeElement.querySelector('.sticky-note-toolbar strong'));
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    content.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+    component.setContentFontSize('24', content);
 
-    range.selectNodeContents(document.body);
-    selection.removeAllRanges();
-    selection.addRange(range);
-    document.dispatchEvent(new Event('selectionchange'));
-    expect(component.contentSelection).toBeNull();
+    expect(component.note.content).toBe('Hello');
+    expect(content.querySelector('.sticky-note-font-size-24')).toBeNull();
   });
 
   it.each([1, 2])(
