@@ -122,7 +122,7 @@
 }
 
 .ticket-list {
-  @apply flex flex-col gap-md overflow-y-auto pr-sm min-h-[40px];
+  @apply flex flex-col gap-md pr-sm min-h-[40px];
 }
 
 .ticket-card {
