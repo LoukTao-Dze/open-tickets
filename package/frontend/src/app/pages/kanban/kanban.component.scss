@@ -126,7 +126,7 @@
 }
 
 .ticket-card {
-  @apply bg-surface-container border border-outline-variant p-md flex flex-col gap-sm cursor-grab transition-opacity;
+  @apply bg-surface-container border border-outline-variant p-md flex flex-col gap-sm cursor-grab transition-opacity min-w-0 overflow-hidden;
   .ticket-card-top {
     @apply flex justify-between items-start gap-sm;
     .ticket-actions {
@@ -196,7 +196,8 @@
 }
 
 .ticket-title {
-  @apply text-body-sm font-semibold text-on-surface;
+  @apply text-body-sm font-semibold text-on-surface min-w-0 break-words;
+  overflow-wrap: anywhere;
 }
 
 .ticket-alert {
