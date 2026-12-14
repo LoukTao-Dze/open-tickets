@@ -126,7 +126,7 @@
 }
 
 .ticket-card {
-  @apply bg-surface-container border border-outline-variant p-md flex flex-col gap-sm cursor-grab transition-opacity min-w-0 overflow-hidden;
+  @apply bg-surface-container border border-outline-variant p-md flex flex-col gap-sm cursor-grab transition-opacity min-w-0;
   .ticket-card-top {
     @apply flex justify-between items-start gap-sm;
     .ticket-actions {
