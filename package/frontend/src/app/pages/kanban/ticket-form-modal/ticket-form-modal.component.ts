@@ -83,6 +83,8 @@ export class TicketFormModalComponent implements OnInit {
     this.projects = data?.projects ?? [];
     this.columns = data?.columns ?? [];
     const ticket = data?.ticket;
+    const createDate = new Date(ticket?.createDate ?? TODAY).toISOString().slice(0, 10);
+    const updateDate = new Date(ticket?.updateDate ?? TODAY).toISOString().slice(0, 10);
     this.isEditMode = data?.action === TicketFormModalAction.EDIT;
     this.linkedSuites$ = data?.linkedSuites$;
     this.ticketProjectId = data?.ticket?.project.id;
@@ -99,8 +101,8 @@ export class TicketFormModalComponent implements OnInit {
         Validators.required,
       ]),
       meta: this.fb.control<KanbanMeta | null>(ticket?.meta?.[0] ?? null, [Validators.required]),
-      createDate: this.fb.control(ticket?.createDate ?? TODAY, [Validators.required]),
-      updateDate: this.fb.control(ticket?.updateDate ?? TODAY, [Validators.required]),
+      createDate: this.fb.control(createDate, [Validators.required]),
+      updateDate: this.fb.control(updateDate, [Validators.required]),
       assigneeAlt: this.fb.control(ticket?.assigneeAlt ?? '', [
         Validators.required,
         Validators.maxLength(80),
