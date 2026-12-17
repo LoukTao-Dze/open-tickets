@@ -2,49 +2,17 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { map } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { ApiResponse } from './kanban-api.service';
+import type { ApiResponse } from '../interface/kanban-api.interface';
+import type {
+  Scene,
+  SceneInput,
+  SceneStatus,
+  SuiteInput,
+  TestSuite,
+} from '../interface/scene.interface';
 
-export enum SceneStatus {
-  NotStart = 'not-start',
-  InProgress = 'in-progress',
-  Pass = 'pass',
-}
-
-export interface SceneInput {
-  suiteId: string;
-  sceneNo: string;
-  test: string;
-  status: SceneStatus;
-  detailsIssue: string;
-  expectedResult: string;
-  action: string;
-  dataTest: string;
-  remark: string;
-}
-
-export interface TestSuite {
-  id: string;
-  projectId: string;
-  name: string;
-  description: string;
-  createdAt: string;
-  lastSceneUpdateAt: string | null;
-  kanbanTicketIds: string[];
-}
-
-export interface SuiteInput {
-  name: string;
-  description: string;
-  kanbanTicketIds: string[];
-  projectId?: string;
-}
-
-export interface Scene extends Omit<SceneInput, 'suiteId'> {
-  suiteId: string | null;
-  id: string;
-  projectId: string;
-  createdAt: string;
-}
+export type { Scene, SceneInput, SuiteInput, TestSuite } from '../interface/scene.interface';
+export { SceneStatus } from '../interface/scene.interface';
 
 @Injectable({ providedIn: 'root' })
 export class SceneService {

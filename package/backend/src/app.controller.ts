@@ -13,11 +13,7 @@ import { CurrentSession, SessionGuard } from './auth/session.guard';
 import type { AuthSession } from './auth/auth.dto';
 import { ProjectAccessService } from './modules/roles/project-access.service';
 import { AppService } from './app.service';
-
-interface UploadedImage {
-  buffer: Buffer;
-  originalname: string;
-}
+import type { UploadedImage } from './interface/app.interface';
 
 @Controller()
 export class AppController {

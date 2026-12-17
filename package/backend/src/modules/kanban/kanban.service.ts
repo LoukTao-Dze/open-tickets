@@ -10,8 +10,13 @@ import { randomUUID } from 'node:crypto';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
-import { ColumnDto, LanePriority } from './dto/column.dto';
+import { ColumnDto } from './dto/column.dto';
 import { TicketOptionCategory, TicketOptionDto } from './dto/ticket-option.dto';
+import type {
+  ColumnRow,
+  ProjectRow,
+  TicketRow,
+} from '../../interface/kanban.interface';
 
 const TICKET_ID_PREFIX = 'DS';
 const DEFAULT_ASSIGNEE_AVATAR_URL =
@@ -26,14 +31,6 @@ const OPTION_FIELDS = 'id, category, label, icon';
 const NEW_OPTION_POSITION = 2147483647;
 const UNIQUE_VIOLATION = '23505';
 
-interface ColumnRow {
-  id: string;
-  name: string;
-  color: string;
-  status: string;
-  priority: LanePriority;
-}
-
 type TicketOptionRow =
   | { category: TicketOptionCategory.META; label: string; icon: string }
   | {
@@ -44,36 +41,6 @@ type TicketOptionRow =
       label: string;
       icon: null;
     };
-
-interface TicketRow {
-  id: string;
-  column_id: string;
-  title: string;
-  priority: string;
-  detail: string | null;
-  assignee_avatar_url: string;
-  assignee_alt: string;
-  alert: string | null;
-  create_date: string | null;
-  update_date: string | null;
-  task_type: string | null;
-  job_type: string | null;
-  projects: { id: string; name: string } | null;
-  kanban_ticket_meta:
-    { icon: string; label: string; position: number }[] | null;
-}
-
-interface ProjectRow {
-  priority: string | null;
-  deadline: string | null;
-  status: string | null;
-  id: string;
-  name: string;
-  description: string | null;
-  is_default: boolean;
-  created_at: string;
-  updated_at: string;
-}
 
 @Injectable()
 export class KanbanService {

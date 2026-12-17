@@ -5,27 +5,17 @@ import {
   STICKY_NOTE_COLOR_OPTIONS,
   StickyNoteColorOption,
 } from '../../../shared/sticky-note-colors';
+import type {
+  InsertableWorkspaceItemType,
+  InsertToolEvent,
+  ToolHubsButton,
+} from '../../../interface/tool-hubs.interface';
 
-export interface ToolHubsButton {
-  id: EnumWorkspaceItemType;
-  icon: string;
-  iconClass?: string;
-  isActive?: boolean;
-  openTool?: boolean;
-}
-
-export type InsertableWorkspaceItemType =
-  | EnumWorkspaceItemType.STICKY_NOTE
-  | EnumWorkspaceItemType.TEXT
-  | EnumWorkspaceItemType.LINK
-  | EnumWorkspaceItemType.CODE_SNIPPET
-  | EnumWorkspaceItemType.IMAGE
-  | EnumWorkspaceItemType.MARKDOWN;
-
-export interface InsertToolEvent {
-  type: InsertableWorkspaceItemType;
-  color?: StickyNoteColorOption;
-}
+export type {
+  InsertableWorkspaceItemType,
+  InsertToolEvent,
+  ToolHubsButton,
+} from '../../../interface/tool-hubs.interface';
 
 const INSERTABLE_TOOL_TYPES: ReadonlySet<EnumWorkspaceItemType> = new Set([
   EnumWorkspaceItemType.TEXT,

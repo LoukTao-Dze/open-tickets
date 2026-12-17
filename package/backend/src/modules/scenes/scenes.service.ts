@@ -9,31 +9,7 @@ import {
 import { SupabaseService } from '../../supabase/supabase.service';
 import { SceneDto, SceneStatus } from './dto/scene.dto';
 import { TestSuiteDto } from './dto/test-suite.dto';
-
-interface TestSuiteRow {
-  id: string;
-  project_id: string;
-  name: string;
-  description: string;
-  created_at: string;
-  last_scene_update_at: string | null;
-  kanban_ticket_ids: string[];
-}
-
-interface SceneRow {
-  id: string;
-  project_id: string;
-  suite_id: string | null;
-  scene_no: string;
-  test: string;
-  status: SceneStatus;
-  details_issue: string | null;
-  expected_result: string | null;
-  action: string | null;
-  data_test: string | null;
-  remark: string | null;
-  created_at: string;
-}
+import type { SceneRow, TestSuiteRow } from '../../interface/scenes.interface';
 
 const SCENE_COLUMNS =
   'id, project_id, suite_id, scene_no, test, status, details_issue, expected_result, action, data_test, remark, created_at';

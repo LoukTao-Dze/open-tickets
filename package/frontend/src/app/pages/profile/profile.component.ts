@@ -2,13 +2,7 @@ import { Location } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthProfile, AuthService } from '../../services/auth.service';
-
-interface ProfileForm {
-  firstName: string;
-  lastName: string;
-  displayName: string;
-  imageUrl: string;
-}
+import type { ProfileForm } from '../../interface/profile.interface';
 
 @Component({
   selector: 'app-profile',

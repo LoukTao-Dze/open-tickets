@@ -1,27 +1,9 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { User, UsersService } from '../../services/users.service';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
-
-interface User {
-  id: string;
-  username: string;
-  role: string;
-  first_name: string | null;
-  last_name: string | null;
-  display_name: string | null;
-  image_url: string | null;
-  needsActivation: boolean;
-}
-
-interface UserForm {
-  username: string;
-  role: string;
-  firstName: string;
-  lastName: string;
-  displayName: string;
-  imageUrl: string;
-}
+import type { UserForm } from '../../interface/users.interface';
 
 @Component({
   selector: 'app-users',
@@ -32,7 +14,7 @@ interface UserForm {
 })
 export class UsersComponent implements OnInit {
   @Input({ required: true }) roles: readonly { id: string; label: string }[] = [];
-  private readonly http = inject(HttpClient);
+  private readonly usersService = inject(UsersService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   users: User[] = [];
@@ -53,9 +35,9 @@ export class UsersComponent implements OnInit {
     this.error = '';
     this.loadFailed = false;
     this.loading = true;
-    this.http.get<{ data: User[] }>('/api/users').subscribe({
-      next: (response) => {
-        this.users = response.data;
+    this.usersService.list().subscribe({
+      next: (users) => {
+        this.users = users;
         this.loading = false;
         this.changeDetector.markForCheck();
       },
@@ -95,10 +77,10 @@ export class UsersComponent implements OnInit {
     if (this.busy) return;
     this.busy = true;
     this.error = '';
-    const body = { ...this.form, imageUrl: this.form.imageUrl || undefined };
+    const payload = { ...this.form, imageUrl: this.form.imageUrl || undefined };
     const request = this.editingId
-      ? this.http.put(`/api/users/${this.editingId}`, body)
-      : this.http.post('/api/users', body);
+      ? this.usersService.update(this.editingId, payload)
+      : this.usersService.create(payload);
     request.subscribe({
       next: () => {
         this.busy = false;
@@ -127,7 +109,7 @@ export class UsersComponent implements OnInit {
       })
       .subscribe((confirmed) => {
         if (!confirmed) return;
-        this.http.delete(`/api/users/${user.id}`).subscribe({
+        this.usersService.remove(user.id).subscribe({
           next: () => {
             this.activationLink = '';
             this.load();
@@ -144,8 +126,8 @@ export class UsersComponent implements OnInit {
   createLink(user: User): void {
     this.activationLink = '';
     this.error = '';
-    this.http.post<{ token: string }>(`/api/users/${user.id}/activation`, {}).subscribe({
-      next: ({ token }) => {
+    this.usersService.createActivationToken(user.id).subscribe({
+      next: (token) => {
         this.activationLink = `${window.location.origin}/login/activate/${token}`;
         this.changeDetector.markForCheck();
       },

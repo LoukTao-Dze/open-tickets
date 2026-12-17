@@ -1,33 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { finalize, Observable, of, shareReplay, tap } from 'rxjs';
+import type { AuthProfile, AuthSession, ProfileUpdate } from '../interface/auth.interface';
 
-export interface AuthSession {
-  user: {
-    user_id: string;
-    username: string;
-    auth_provider: 'token' | 'bypass' | 'password';
-    role: string;
-  };
-  expires_at: string;
-}
-
-export interface AuthProfile {
-  user_id: string;
-  username: string;
-  role: string;
-  first_name: string | null;
-  last_name: string | null;
-  display_name: string | null;
-  image_url: string | null;
-}
-
-export interface ProfileUpdate {
-  firstName: string;
-  lastName: string;
-  displayName: string;
-  imageUrl: string | null;
-}
+export type { AuthProfile, AuthSession, ProfileUpdate } from '../interface/auth.interface';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

@@ -16,6 +16,11 @@ import { promisify } from 'node:util';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AuthSession, EnumAuthProvider } from './auth.dto';
 import { ManagedUserDto, ProfileUpdateDto } from './managed-user.dto';
+import type {
+  ProfileFields,
+  ProfileUserRow,
+  UserRow,
+} from '../interface/managed-user.interface';
 
 const scrypt = promisify(scryptCallback);
 const ACTIVATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -24,27 +29,6 @@ const USER_COLUMNS =
 const PUBLIC_COLUMNS =
   'id, username, role, first_name, last_name, display_name, image_url';
 const PROFILE_COLUMNS = 'first_name, last_name, display_name, image_url';
-
-interface UserRow {
-  id: string;
-  username: string;
-  role: string;
-  password_hash: string | null;
-}
-
-interface ProfileFields {
-  first_name: string | null;
-  last_name: string | null;
-  display_name: string | null;
-  image_url: string | null;
-}
-
-interface ProfileUserRow extends ProfileFields {
-  id: string;
-  username: string;
-  role: string;
-  password_hash: string | null;
-}
 
 @Injectable()
 export class ManagedUserService {

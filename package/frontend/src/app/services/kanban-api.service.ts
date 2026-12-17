@@ -3,57 +3,27 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
+import type {
+  ApiResponse,
+  KanbanColumnPayload,
+  KanbanTicketPayload,
+  TicketOptionPayload,
+} from '../interface/kanban-api.interface';
 import {
   KanbanColumn,
   KanbanColumnId,
-  KanbanMeta,
-  KanbanProject,
   KanbanTicket,
   KanbanTicketOptions,
-  LanePriority,
   TicketOption,
-  TicketOptionCategory,
 } from '../interface/kanban.interface';
 
-export interface KanbanTicketPayload {
-  columnId: KanbanColumnId;
-  title: string;
-  detail?: string;
-  priority: string;
-  projectId: string;
-  assigneeAlt: string;
-  createDate?: string;
-  updateDate?: string;
-  taskType?: string;
-  jobType?: string;
-  meta?: KanbanMeta[];
-}
-
-export interface KanbanColumnPayload {
-  name: string;
-  color: string;
-  priority?: LanePriority;
-}
-
-export interface TicketOptionPayload {
-  category: TicketOptionCategory;
-  label: string;
-  icon: string | null;
-}
-
-export interface KanbanProjectPayload {
-  name: string;
-  description?: string;
-  isDefault?: boolean;
-  priority?: string;
-  deadline?: string;
-  status?: string;
-}
-
-export interface ApiResponse<T> {
-  message?: string;
-  data: T;
-}
+export type {
+  ApiResponse,
+  KanbanColumnPayload,
+  KanbanProjectPayload,
+  KanbanTicketPayload,
+  TicketOptionPayload,
+} from '../interface/kanban-api.interface';
 
 @Injectable({ providedIn: 'root' })
 export class KanbanApiService {

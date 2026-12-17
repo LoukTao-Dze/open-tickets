@@ -12,7 +12,6 @@ import {
   CanvasConnectionIdDto,
   UpdateCanvasConnectionDto,
 } from './dto/canvas-connection.dto';
-import type { CanvasConnectionAnchor } from './dto/canvas-connection.dto';
 import { ConfigService } from '@nestjs/config';
 import { CreateCanvaDto } from './dto/create-canva.dto';
 import { UpdateCanvaDto } from './dto/update-canva.dto';
@@ -21,36 +20,17 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common/exceptions';
 import { SupabaseService } from '../../supabase/supabase.service';
+import type {
+  CanvasConnectionRecord,
+  CanvasGroupRecord,
+  CanvasItemPayload,
+} from '../../interface/canvas.interface';
 
-export interface CanvasItemPayload {
-  id?: string;
-  projectId: string;
-  type: string;
-  x: number;
-  y: number;
-  zIndex: number;
-  [key: string]: unknown;
-}
-
-export interface CanvasGroupRecord {
-  id: number;
-  name: string;
-  project_id: string;
-  color: string;
-}
-
-export interface CanvasConnectionRecord {
-  id: number;
-  project_id: string;
-  source_item_id: number;
-  source_item_type: string;
-  source_anchor?: CanvasConnectionAnchor | null;
-  target_item_id: number;
-  target_item_type: string;
-  target_anchor?: CanvasConnectionAnchor | null;
-  color: string;
-  stroke_width: number;
-}
+export type {
+  CanvasConnectionRecord,
+  CanvasGroupRecord,
+  CanvasItemPayload,
+} from '../../interface/canvas.interface';
 
 const CANVAS_ITEM_TABLE_BY_TYPE: Record<string, string> = {
   'sticky-note': 'sticky_notes',
