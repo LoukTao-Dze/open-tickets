@@ -63,6 +63,8 @@ not implement OAuth; the Google button still shows the unavailable dialog.
 
 ## Code scaffolding
 
+Component and service interfaces live in `src/app/interface/`, grouped by component or service.
+
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
 
 ```bash

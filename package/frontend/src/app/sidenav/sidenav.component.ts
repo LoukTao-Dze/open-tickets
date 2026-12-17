@@ -4,13 +4,9 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LayoutService } from '../services/layout.service';
 import { MenuAccessService } from '../services/menu-access.service';
 import { MAIN_MENUS } from '../shared/menu-access';
+import type { SidenavLink } from '../interface/sidenav.interface';
 
-export interface SidenavLink {
-  icon: string;
-  label: string;
-  route: string;
-  isActive: boolean;
-}
+export type { SidenavLink } from '../interface/sidenav.interface';
 
 @Component({
   selector: 'app-sidenav',

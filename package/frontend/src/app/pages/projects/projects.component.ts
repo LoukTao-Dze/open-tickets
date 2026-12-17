@@ -1,27 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { KanbanApiService } from '../../services/kanban-api.service';
 import { KanbanProject } from '../../interface/kanban.interface';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { ProjectApiService } from '../../services/project.service';
 import { AuthService } from '../../services/auth.service';
 import { isReadOnlyRole } from '../../shared/editor-roles';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import type { ProjectFilter, ProjectMenuItem } from '../../interface/projects.interface';
 
 const GUEST_PROJECT_ID_PREFIX = 'guest-';
-
-type ProjectFilter = 'all' | 'active' | 'review' | 'planning';
-
-interface ProjectMenuItem extends Omit<KanbanProject, 'description'> {
-  description: string;
-  owner: string;
-  initials: string;
-  status: Exclude<ProjectFilter, 'all'>;
-  deadline: string;
-  icon: string;
-  tone: 'secondary' | 'tertiary' | 'primary' | 'neutral';
-}
 
 const PROJECT_DETAILS: Record<string, Omit<ProjectMenuItem, 'id' | 'project_name'>> = {
   'Database Migration Cluster': {
@@ -65,7 +53,6 @@ export class ProjectsComponent implements OnInit {
 
   constructor(
     private readonly formBuilder: FormBuilder,
-    private readonly kanbanApi: KanbanApiService,
     private readonly projectApi: ProjectApiService,
     private readonly confirmDialog: ConfirmDialogService,
     private readonly cdr: ChangeDetectorRef,

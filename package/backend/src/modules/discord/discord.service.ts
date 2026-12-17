@@ -1,14 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Client, GatewayIntentBits, Message } from 'discord.js';
 import { MessageService } from '../message/message.service';
+import type { DiscordMessage } from '../../interface/discord.interface';
 
-export interface DiscordMessage {
-  id: string;
-  channel_id: string;
-  content: string;
-  author: string;
-  created_at: Date;
-}
+export type { DiscordMessage } from '../../interface/discord.interface';
 
 @Injectable()
 export class DiscordService implements OnModuleInit {

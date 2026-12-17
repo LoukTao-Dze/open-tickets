@@ -7,16 +7,14 @@ import { finalize } from 'rxjs';
 import { KanbanColumn, LanePriority } from '../../../interface/kanban.interface';
 import { KanbanApiService } from '../../../services/kanban-api.service';
 import { ConfirmDialogService } from '../../../shared/confirm-dialog/confirm-dialog.service';
+import type { LaneFormModalData } from '../../../interface/lane-form-modal.interface';
+
+export type { LaneFormModalData } from '../../../interface/lane-form-modal.interface';
 
 const DEFAULT_LANE_COLOR = '#8b919d';
 const LANE_NAME_MAX_LENGTH = 80;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const HTTP_CONFLICT = 409;
-
-export interface LaneFormModalData {
-  column: KanbanColumn | null;
-  isReadOnly: boolean;
-}
 
 export enum LaneFormModalAction {
   SAVED = 'saved',

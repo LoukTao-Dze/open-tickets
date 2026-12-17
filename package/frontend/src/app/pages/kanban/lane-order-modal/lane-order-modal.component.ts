@@ -9,15 +9,16 @@ import {
 } from '@angular/cdk/drag-drop';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { finalize } from 'rxjs';
-import { KanbanColumn } from '../../../interface/kanban.interface';
 import { KanbanApiService } from '../../../services/kanban-api.service';
+import type {
+  LaneOrderItem,
+  LaneOrderModalData,
+} from '../../../interface/lane-order-modal.interface';
 
-export type LaneOrderItem = Pick<KanbanColumn, 'id' | 'name' | 'color'>;
-
-export interface LaneOrderModalData {
-  columns: LaneOrderItem[];
-  isReadOnly: boolean;
-}
+export type {
+  LaneOrderItem,
+  LaneOrderModalData,
+} from '../../../interface/lane-order-modal.interface';
 
 @Component({
   selector: 'app-lane-order-modal',

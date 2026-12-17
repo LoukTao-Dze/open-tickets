@@ -3,17 +3,13 @@ import { ChangeDetectorRef, Component, DestroyRef, Inject, OnInit } from '@angul
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { Observable, finalize } from 'rxjs';
+import { finalize } from 'rxjs';
 import { KanbanTicket } from '../../../interface/kanban.interface';
 import { KanbanApiService } from '../../../services/kanban-api.service';
-import { SuiteInput, TestSuite } from '../../../services/scene.service';
+import { TestSuite } from '../../../services/scene.service';
+import type { SuiteFormModalData } from '../../../interface/suite-form-modal.interface';
 
-export interface SuiteFormModalData {
-  suite?: TestSuite;
-  projectId: string;
-  projects: { id: string; project_name: string }[];
-  save: (suite: SuiteInput) => Observable<TestSuite>;
-}
+export type { SuiteFormModalData } from '../../../interface/suite-form-modal.interface';
 
 @Component({
   selector: 'app-suite-form-modal',

@@ -8,12 +8,7 @@ import { ADMIN_ROLE } from '../../auth/auth.constants';
 import { EnumUserRole } from '../../auth/auth.dto';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { ProjectAccess } from './dto/update-role-permissions.dto';
-
-interface StoredPermission {
-  can_edit?: boolean;
-  default_access: ProjectAccess;
-  project_access: Record<string, ProjectAccess> | null;
-}
+import type { StoredPermission } from '../../interface/project-access.interface';
 
 // Used only when a role has no saved row yet; mirrors the migration seed.
 // Any other role (for example a deleted custom role) gets no access.

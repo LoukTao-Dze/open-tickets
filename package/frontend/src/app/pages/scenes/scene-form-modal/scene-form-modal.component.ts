@@ -3,16 +3,11 @@ import { ChangeDetectorRef, Component, DestroyRef, Inject } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { Observable, finalize } from 'rxjs';
-import { Scene, SceneInput, SceneStatus, TestSuite } from '../../../services/scene.service';
+import { finalize } from 'rxjs';
+import { Scene, SceneStatus, TestSuite } from '../../../services/scene.service';
+import type { SceneFormModalData } from '../../../interface/scene-form-modal.interface';
 
-export interface SceneFormModalData {
-  scene?: Scene;
-  suites: TestSuite[];
-  statuses: { value: SceneStatus; label: string }[];
-  suiteId: string;
-  save: (scene: SceneInput) => Observable<Scene>;
-}
+export type { SceneFormModalData } from '../../../interface/scene-form-modal.interface';
 
 @Component({
   selector: 'app-scene-form-modal',

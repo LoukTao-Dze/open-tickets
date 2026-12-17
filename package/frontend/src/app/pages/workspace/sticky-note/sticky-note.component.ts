@@ -1,5 +1,9 @@
 import { ChangeDetectorRef, Component, HostListener, Input, inject } from '@angular/core';
 import { StickyNoteItem } from '../../../interface/workspace.interface';
+import type {
+  ContentSelection,
+  ContentSelectionPoint,
+} from '../../../interface/sticky-note.interface';
 import {
   STICKY_NOTE_COLOR_OPTIONS,
   StickyNoteColorOption,
@@ -24,16 +28,6 @@ const CHAR_WIDTH_RATIO = 0.55;
 const LINE_HEIGHT_RATIO = 1.25;
 const FONT_SIZE_SEARCH_ITERATIONS = 16;
 const FONT_SIZE_OPTIONS = [12, 16, 18, 20, 24, 28, 32, 64] as const;
-
-interface ContentSelectionPoint {
-  path: number[];
-  offset: number;
-}
-
-interface ContentSelection {
-  start: ContentSelectionPoint;
-  end: ContentSelectionPoint;
-}
 
 @Component({
   selector: 'app-sticky-note',

@@ -7,27 +7,10 @@ import {
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { SupabaseService } from '../../supabase/supabase.service';
-
-interface ProjectRow {
-  priority?: string;
-  deadline?: string;
-  id: string;
-  name: string;
-  description: string | null;
-  is_default: boolean;
-  created_at: string;
-  updated_at: string;
-  status?: string;
-}
-
-interface ProgressLogRow {
-  id: string;
-  project_id: string;
-  log_date: string;
-  details: string;
-  created_by: string;
-  created_at: string;
-}
+import type {
+  ProgressLogRow,
+  ProjectRow,
+} from '../../interface/projects.interface';
 
 @Injectable()
 export class ProjectsService {

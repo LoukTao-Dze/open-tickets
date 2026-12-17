@@ -1,9 +1,17 @@
 import { Component, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import type {
+  ConfirmDialogColor,
+  ConfirmDialogConfig,
+  ConfirmDialogData,
+} from '../../interface/confirm-dialog.interface';
 
-export type ConfirmDialogColor =
-  'primary' | 'secondary' | 'tertiary' | 'error' | 'neutral' | 'warning';
+export type {
+  ConfirmDialogColor,
+  ConfirmDialogConfig,
+  ConfirmDialogData,
+} from '../../interface/confirm-dialog.interface';
 
 const DEFAULT_CONFIRM_TEXT = 'Confirm';
 const DEFAULT_CANCEL_TEXT = 'Cancel';
@@ -17,19 +25,6 @@ const BUTTON_COLOR_CLASS: Record<ConfirmDialogColor, string> = {
   error: 'btn-error',
   neutral: 'btn-neutral',
   warning: 'btn-warning',
-};
-
-export interface ConfirmDialogData {
-  title: string;
-  message: string;
-  confirmText?: string;
-  cancelText?: string;
-  config?: ConfirmDialogConfig;
-}
-export type ConfirmDialogConfig = {
-  disableClose?: boolean;
-  confirmColor?: ConfirmDialogColor;
-  cancelColor?: ConfirmDialogColor;
 };
 
 @Component({

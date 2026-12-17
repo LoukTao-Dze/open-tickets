@@ -11,42 +11,22 @@ import {
   KanbanMeta,
   KanbanPriority,
   KanbanProject,
-  KanbanTicket,
 } from '../../../interface/kanban.interface';
 import { KanbanApiService } from '../../../services/kanban-api.service';
+import { TicketFormModalAction } from '../../../interface/ticket-form-modal.interface';
+import type {
+  LinkedSuite,
+  TicketFormModalData,
+  TicketFormValue,
+} from '../../../interface/ticket-form-modal.interface';
 
-export interface TicketFormValue {
-  columnId: KanbanColumnId;
-  title: string;
-  detail: string;
-  priority: KanbanPriority;
-  projectId: string;
-  meta: KanbanMeta[];
-  createDate: string;
-  updateDate: string;
-  assigneeAlt: string;
-  taskType: string;
-  jobType: string;
-}
+export type {
+  LinkedSuite,
+  TicketFormModalData,
+  TicketFormValue,
+} from '../../../interface/ticket-form-modal.interface';
 
-export interface LinkedSuite {
-  id: string;
-  name: string;
-}
-
-export interface TicketFormModalData {
-  projects: KanbanProject[];
-  columns: KanbanColumn[];
-  action: TicketFormModalAction;
-  ticket?: KanbanTicket;
-  // Scene suites that reference the ticket; null when they could not be loaded.
-  linkedSuites$?: Observable<LinkedSuite[] | null>;
-}
-
-export enum TicketFormModalAction {
-  ADD = 'ADD',
-  EDIT = 'EDIT',
-}
+export { TicketFormModalAction } from '../../../interface/ticket-form-modal.interface';
 
 const TODAY = new Date().toISOString().slice(0, 10);
 

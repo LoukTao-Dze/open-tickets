@@ -7,15 +7,11 @@ import {
 } from '@nestjs/common';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { UpdateDocsDto } from './update-docs.dto';
+import type { DocumentationRow } from '../../interface/docs.interface';
 
 const GUIDE_ID = 'user-guide';
 const DOCS_TABLE = 'documentation';
 const DOCS_COLUMNS = 'content, updated_at';
-
-interface DocumentationRow {
-  content: string;
-  updated_at: string;
-}
 
 @Injectable()
 export class DocsService {

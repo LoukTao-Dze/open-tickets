@@ -6,14 +6,10 @@ import {
 import { SupabaseService } from '../supabase/supabase.service';
 import { LOGIN_WINDOW_SECONDS } from './auth.constants';
 import { SessionMetadata, SessionStore } from './session-store';
+import type { SessionRow } from '../interface/database-session.interface';
 
 const SESSIONS_TABLE = 'auth_sessions';
 const RECORD_ATTEMPT_FUNCTION = 'record_login_attempt';
-
-interface SessionRow {
-  session: unknown;
-  expires_at: string;
-}
 
 @Injectable()
 export class DatabaseSessionService extends SessionStore {

@@ -19,19 +19,10 @@ import {
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
 import { MAIN_MENUS, MenuKey } from '../../shared/menu-access';
 import { UsersComponent } from './users.component';
+import type { CustomRole } from '../../interface/role-permission.interface';
+import type { AccessOption } from '../../interface/roles.interface';
 
-interface RoleDefinition {
-  id: ManagedRole;
-  label: string;
-  description: string;
-}
-
-interface AccessOption {
-  value: ProjectAccess;
-  label: string;
-}
-
-const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
+const ROLE_DEFINITIONS: readonly CustomRole[] = [
   {
     id: 'admin',
     label: 'Admin',
@@ -75,7 +66,7 @@ export class RolesComponent implements OnInit {
   private readonly permissionService = inject(RolePermissionService);
   private readonly confirmDialog = inject(ConfirmDialogService);
 
-  readonly roles = computed<RoleDefinition[]>(() => [
+  readonly roles = computed<CustomRole[]>(() => [
     ...ROLE_DEFINITIONS,
     ...this.permissionService.customRoles(),
   ]);

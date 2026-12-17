@@ -20,19 +20,11 @@ import {
   SYSTEM_ROLES,
   UpdateRolePermissionsDto,
 } from './dto/update-role-permissions.dto';
+import type { RolePermissionRow } from '../../interface/roles.interface';
 
 const UNIQUE_VIOLATION_CODE = '23505';
 const ROLE_COLUMNS =
   'role, description, can_edit, default_access, project_access, menu_access';
-
-interface RolePermissionRow {
-  role: string;
-  description: string | null;
-  can_edit: boolean;
-  default_access: string;
-  project_access: Record<string, string> | null;
-  menu_access: MenuKey[];
-}
 
 @Injectable()
 export class RolesService {

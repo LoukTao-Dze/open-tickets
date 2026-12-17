@@ -4,46 +4,25 @@ import { Observable, throwError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { MAIN_MENUS, MenuKey } from '../shared/menu-access';
+import type {
+  CreatedRoleResponse,
+  CustomRole,
+  ManagedRole,
+  NewRole,
+  ProjectAccess,
+  RolePermissionMap,
+  RolePermissionRecord,
+  RolePermissionsResponse,
+} from '../interface/role-permission.interface';
 
-export type ManagedRole = string;
-export type ProjectAccess = 'none' | 'view' | 'edit';
-
-export interface RolePermission {
-  canEdit: boolean;
-  // Projects missing from this map fall back to defaultAccess.
-  projectAccess: Record<string, ProjectAccess>;
-  defaultAccess: ProjectAccess;
-  menuAccess: MenuKey[];
-}
-
-export type RolePermissionMap = Record<ManagedRole, RolePermission>;
-
-export interface CustomRole {
-  id: ManagedRole;
-  label: string;
-  description: string;
-}
-
-export interface NewRole {
-  name: string;
-  description: string;
-  canEdit: boolean;
-  defaultAccess: ProjectAccess;
-}
-
-interface RolePermissionRecord extends RolePermission {
-  role: ManagedRole;
-  description: string | null;
-  isSystem: boolean;
-}
-
-interface RolePermissionsResponse {
-  data: RolePermissionRecord[];
-}
-
-interface CreatedRoleResponse {
-  data: RolePermissionRecord;
-}
+export type {
+  CustomRole,
+  ManagedRole,
+  NewRole,
+  ProjectAccess,
+  RolePermission,
+  RolePermissionMap,
+} from '../interface/role-permission.interface';
 
 const toPermission = ({
   canEdit,

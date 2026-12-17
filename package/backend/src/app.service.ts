@@ -9,60 +9,16 @@ import { firstValueFrom } from 'rxjs';
 import { HttpService } from '@nestjs/axios';
 import { SupabaseService } from './supabase/supabase.service';
 import { AxiosResponse } from 'axios';
+import type { DiscordMessageResponse } from './interface/app.interface';
 // import axios from 'axios';
 // import * as fs from 'fs';
 
-export interface UploadedImage {
-  buffer: Buffer;
-  originalname: string;
-}
-
-export interface DiscordMessageResponse {
-  type: number;
-  content: string;
-  mentions: any[];
-  mention_roles: any[];
-  attachments: Attachment[];
-  embeds: any[];
-  timestamp: string;
-  edited_timestamp: any;
-  flags: number;
-  components: any[];
-  id: string;
-  channel_id: string;
-  author: Author;
-  pinned: boolean;
-  mention_everyone: boolean;
-  tts: boolean;
-  webhook_id: string;
-}
-
-export interface Attachment {
-  id: string;
-  filename: string;
-  size: number;
-  url: string;
-  proxy_url: string;
-  width: number;
-  height: number;
-  content_type: string;
-  content_scan_version: number;
-  placeholder: string;
-  placeholder_version: number;
-}
-
-export interface Author {
-  id: string;
-  username: string;
-  avatar: any;
-  discriminator: string;
-  public_flags: number;
-  flags: number;
-  bot: boolean;
-  global_name: any;
-  clan: any;
-  primary_guild: any;
-}
+export type {
+  Attachment,
+  Author,
+  DiscordMessageResponse,
+  UploadedImage,
+} from './interface/app.interface';
 
 @Injectable()
 export class AppService {

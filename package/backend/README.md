@@ -25,6 +25,8 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+Service interfaces are grouped by service in `src/interface/`.
+
 ## Project setup
 
 ### Token login (development mock)

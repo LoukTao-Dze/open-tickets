@@ -1,10 +1,21 @@
 import { Injectable } from '@angular/core';
-import { ApiResponse, KanbanProjectPayload } from './kanban-api.service';
+import type { ApiResponse, KanbanProjectPayload } from '../interface/kanban-api.interface';
+import type {
+  CreateProjectProgressLog,
+  ProjectProgressLog,
+  ProjectProgressLogsResponse,
+} from '../interface/project.interface';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { KanbanProject } from '../interface/kanban.interface';
+
+export type {
+  CreateProjectProgressLog,
+  ProjectProgressLog,
+  ProjectProgressLogsResponse,
+} from '../interface/project.interface';
 
 @Injectable({ providedIn: 'root' })
 export class ProjectApiService {
@@ -63,23 +74,4 @@ export class ProjectApiService {
       .delete<ApiResponse<{ id: string }>>(`${this.baseUrl}/delete/${id}`)
       .pipe(map((response) => response.data));
   }
-}
-
-export interface ProjectProgressLog {
-  id: string;
-  projectId: string;
-  date: string;
-  details: string;
-  createdBy: string;
-  createdAt: string;
-}
-
-export interface ProjectProgressLogsResponse {
-  logs: ProjectProgressLog[];
-  canEdit: boolean;
-}
-
-export interface CreateProjectProgressLog {
-  date: string;
-  details: string;
 }
