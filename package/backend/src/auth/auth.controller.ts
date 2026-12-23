@@ -81,9 +81,8 @@ export class AuthController {
     );
     response.cookie(SESSION_COOKIE, login.session, {
       ...this.cookieOptions(login.ttl),
-      signed: true,
     });
-    return login.session;
+    return login.sessionData;
   }
 
   @Post('login/token')
@@ -101,9 +100,8 @@ export class AuthController {
     if ('token' in login) return login;
     response.cookie(SESSION_COOKIE, login.session, {
       ...this.cookieOptions(login.ttl),
-      signed: true,
     });
-    return login.session;
+    return login.sessionData;
   }
 
   @Get('session')
