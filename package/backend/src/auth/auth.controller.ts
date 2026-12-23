@@ -82,7 +82,7 @@ export class AuthController {
     response.cookie(
       SESSION_COOKIE,
       login.sessionId,
-      this.cookieOptions(login.ttl),
+      { ...this.cookieOptions(login.ttl), signed: true },
     );
     return login.session;
   }
@@ -103,7 +103,7 @@ export class AuthController {
     response.cookie(
       SESSION_COOKIE,
       login.sessionId,
-      this.cookieOptions(login.ttl),
+      { ...this.cookieOptions(login.ttl), signed: true },
     );
     return login.session;
   }
