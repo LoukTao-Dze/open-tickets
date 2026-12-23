@@ -151,7 +151,8 @@ export class AuthService {
   async login(
     token: string,
   ): Promise<
-    { sessionId: string; session: AuthSession; ttl: number } | { token: string }
+    | { session: string; sessionData: AuthSession; ttl: number }
+    | { token: string }
   > {
     const isBypassCommand = token.trim().split(/\s+/, 1)[0] === BYPASS_COMMAND;
     const bypass = isBypassCommand ? this.parseBypassCommand(token) : undefined;
@@ -199,9 +200,9 @@ export class AuthService {
   private async createSession(
     claims: LoginClaims,
     ttl: number,
-  ): Promise<{ sessionId: string; session: AuthSession; ttl: number }> {
-    const sessionId = randomBytes(32).toString('hex');
-    const session: AuthSession = {
+  ): Promise<{ session: string; sessionData: AuthSession; ttl: number }> {
+    const session = randomBytes(32).toString('hex');
+    const sessionData: AuthSession = {
       user: {
         user_id: claims.sub,
         username: claims.username,
@@ -211,15 +212,15 @@ export class AuthService {
       expires_at: new Date(Date.now() + ttl * 1000).toISOString(),
     };
     await this.sessions.setSession(
-      this.sessionKey(sessionId),
-      JSON.stringify(session),
+      this.sessionKey(session),
+      JSON.stringify(sessionData),
       ttl,
       {
         authProvider: claims.auth_provider,
-        expiresAt: session.expires_at,
+        expiresAt: sessionData.expires_at,
       },
     );
-    return { sessionId, session, ttl };
+    return { session, sessionData, ttl };
   }
 
   async getSession(sessionId?: string): Promise<AuthSession> {

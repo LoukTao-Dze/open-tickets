@@ -79,11 +79,10 @@ export class AuthController {
       body.username,
       body.password,
     );
-    response.cookie(
-      SESSION_COOKIE,
-      login.sessionId,
-      { ...this.cookieOptions(login.ttl), signed: true },
-    );
+    response.cookie(SESSION_COOKIE, login.session, {
+      ...this.cookieOptions(login.ttl),
+      signed: true,
+    });
     return login.session;
   }
 
@@ -100,11 +99,10 @@ export class AuthController {
     await this.auth.checkRateLimit(request.ip ?? 'unknown');
     const login = await this.auth.login(body.token);
     if ('token' in login) return login;
-    response.cookie(
-      SESSION_COOKIE,
-      login.sessionId,
-      { ...this.cookieOptions(login.ttl), signed: true },
-    );
+    response.cookie(SESSION_COOKIE, login.session, {
+      ...this.cookieOptions(login.ttl),
+      signed: true,
+    });
     return login.session;
   }
 
