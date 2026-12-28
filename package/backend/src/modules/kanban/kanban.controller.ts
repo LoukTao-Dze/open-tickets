@@ -145,21 +145,25 @@ export class KanbanController {
   }
 
   @Post('tickets')
+  @UseGuards(SessionGuard)
   createTicket(@Body() body: CreateTicketDto) {
     return this.kanbanService.createTicket(body);
   }
 
   @Put('tickets/:id')
+  @UseGuards(SessionGuard)
   updateTicket(@Param('id') id: string, @Body() body: UpdateTicketDto) {
     return this.kanbanService.updateTicket(id, body);
   }
 
   @Patch('tickets/:id/column')
+  @UseGuards(SessionGuard)
   moveTicket(@Param('id') id: string, @Body() body: MoveTicketDto) {
     return this.kanbanService.moveTicket(id, body.columnId);
   }
 
   @Delete('tickets/:id')
+  @UseGuards(SessionGuard)
   deleteTicket(@Param('id') id: string) {
     return this.kanbanService.deleteTicket(id);
   }
