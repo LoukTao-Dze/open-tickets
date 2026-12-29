@@ -20,6 +20,10 @@ export class CreateProjectDto {
   isDefault?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  isEnabled?: boolean;
+
+  @IsOptional()
   @IsString()
   @MaxLength(255)
   deadline?: string;

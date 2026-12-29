@@ -14,25 +14,6 @@
     <div class="system-status"><span></span> Systems online</div>
   </div>
 
-  <!-- <div class="metrics" aria-label="Workspace metrics">
-    <div class="metric">
-      <span>Active workspaces</span><strong>{{ projects.length }}</strong
-      ><span class="material-symbols-outlined">dataset</span>
-    </div>
-    <div class="metric">
-      <span>Deployed services</span><strong>28</strong
-      ><span class="material-symbols-outlined">dns</span>
-    </div>
-    <div class="metric">
-      <span>Incident-free sprints</span><strong>12</strong
-      ><span class="material-symbols-outlined">verified</span>
-    </div>
-    <div class="metric">
-      <span>Average latency</span><strong>24<small>ms</small></strong
-      ><span class="material-symbols-outlined">speed</span>
-    </div>
-  </div> -->
-
   <div class="workspace-grid">
     <section class="panel create-panel">
       <div class="section-title">
@@ -61,8 +42,9 @@
               <option>P3 - Low</option>
             </select></label
           >
-          <label
-            >Status<select formControlName="status">
+          <label>
+            Status
+            <select formControlName="status">
               <option>Active</option>
               <option>Review</option>
               <option>Planning</option>
@@ -113,15 +95,18 @@
         </button>
       </div>
       <div class="project-items" *ngIf="!loading; else loadingState">
-        <article class="project-item" *ngFor="let project of visibleProjects">
+        <article
+          class="project-item"
+          *ngFor="let project of visibleProjects; trackBy: trackProjectById"
+        >
           <div class="project-icon" [class]="project.tone">
             <span class="material-symbols-outlined">{{ project.icon }}</span>
           </div>
           <div class="project-copy">
             <div class="project-name">
-              <!-- <span>{{ project.id }}</span> -->
               <h3>{{ project.project_name }}</h3>
               <b [class]="project.status">{{ project.status }}</b>
+              <b class="disabled" *ngIf="project.isEnabled === false">Workspace disabled</b>
             </div>
             <p>{{ project.description }}</p>
             <small
@@ -133,6 +118,18 @@
           <div class="project-actions">
             <button type="button" title="Star project">
               <span class="material-symbols-outlined">star</span></button
+            ><button
+              type="button"
+              [title]="project.isEnabled === false ? 'Enable workspace' : 'Disable workspace'"
+              [attr.aria-label]="
+                project.isEnabled === false ? 'Enable workspace' : 'Disable workspace'
+              "
+              (click)="toggleWorkspace(project)"
+              [disabled]="saving"
+            >
+              <span class="material-symbols-outlined">{{
+                project.isEnabled === false ? 'toggle_off' : 'toggle_on'
+              }}</span></button
             ><button
               type="button"
               title="Edit project"
@@ -169,8 +166,8 @@
   <section class="panel activity-panel">
     <div class="section-heading">
       <div class="section-title">
-        <span class="material-symbols-outlined activity-icon">commit</span>
-        <h2>Workspace Activity &amp; Deployments</h2>
+        <span class="material-symbols-outlined activity-icon">archive</span>
+        <h2>Archived Projects</h2>
       </div>
       <button class="audit-link" type="button">
         View full audit log <span class="material-symbols-outlined">arrow_forward</span>

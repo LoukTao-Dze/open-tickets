@@ -90,11 +90,13 @@ export class ProjectsController {
   }
 
   @Post('projects')
+  @UseGuards(SessionGuard)
   createProject(@Body() body: CreateProjectDto) {
     return this.projectsService.createProject(body);
   }
 
   @Put('update/:id')
+  @UseGuards(SessionGuard)
   updateProject(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateProjectDto,
@@ -103,6 +105,7 @@ export class ProjectsController {
   }
 
   @Delete('delete/:id')
+  @UseGuards(SessionGuard)
   deleteProject(@Param('id', ParseUUIDPipe) id: string) {
     return this.projectsService.deleteProject(id);
   }

@@ -60,7 +60,7 @@ describe('Workspace selection', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     http.expectOne(`${environment.apiBaseUrl}/api/projects`).flush({
-      data: [{ id: 'p1', name: 'Board', default: true }],
+      data: [{ id: 'p1', name: 'Board', default: true, is_enabled: true }],
     });
     http.expectOne(`${CANVAS_URL}/get-canvas-item?projectId=p1`).flush({ data: [] });
     http.expectOne(`${CANVAS_URL}/groups?projectId=p1`).flush({ data: [], canEdit: true });
@@ -105,7 +105,7 @@ describe('Workspace selection', () => {
     save.flush({ data: { id: 1 } });
     await vi.waitFor(() => {
       http.expectOne(`${environment.apiBaseUrl}/api/projects`).flush({
-        data: [{ id: 'p1', name: 'Updated board', default: true }],
+        data: [{ id: 'p1', name: 'Updated board', default: true, is_enabled: true }],
       });
     });
     expect(component.isSelectionBusy).toBe(true);
@@ -126,10 +126,9 @@ describe('Workspace selection', () => {
     const item = { ...textItem(1, 10, 20), content: 'Unsaved edit' };
     component.activeWhiteboard.items = [item];
     const initialSave = component.onSaveWhiteboard(item);
-    http.expectOne(`${CANVAS_URL}/save-canvas-item`).flush(
-      {},
-      { status: 500, statusText: 'Server error' },
-    );
+    http
+      .expectOne(`${CANVAS_URL}/save-canvas-item`)
+      .flush({}, { status: 500, statusText: 'Server error' });
     await initialSave;
 
     const retry = component.refreshWorkspace();
@@ -146,7 +145,7 @@ describe('Workspace selection', () => {
     secondSave.flush({ data: { id: 1 } });
     await secondRetry;
     http.expectOne(`${environment.apiBaseUrl}/api/projects`).flush({
-      data: [{ id: 'p1', name: 'Board', default: true }],
+      data: [{ id: 'p1', name: 'Board', default: true, is_enabled: true }],
     });
     http.expectOne(`${CANVAS_URL}/get-canvas-item?projectId=p1`).flush({ data: [item] });
     http.expectOne(`${CANVAS_URL}/groups?projectId=p1`).flush({ data: [], canEdit: true });
@@ -182,7 +181,7 @@ describe('Workspace selection', () => {
     component.selectedItems = [item];
     await component.refreshWorkspace();
     http.expectOne(`${environment.apiBaseUrl}/api/projects`).flush({
-      data: [{ id: 'p1', name: 'Updated board', default: true }],
+      data: [{ id: 'p1', name: 'Updated board', default: true, is_enabled: true }],
     });
     const itemsRequest = http.expectOne(`${CANVAS_URL}/get-canvas-item?projectId=p1`);
     http.expectOne(`${CANVAS_URL}/groups?projectId=p1`);
@@ -194,6 +193,39 @@ describe('Workspace selection', () => {
     expect(component.selectedItems).toEqual([item]);
     expect([component.zoom, component.panX, component.panY]).toEqual([0.5, 20, -10]);
     expect(component.actionError).toContain('Failed to load workspace');
+  });
+
+  it('only lists and loads enabled workspaces when the saved workspace is disabled', () => {
+    component.selectedWhiteboardId = 'disabled';
+    component.getCanvasItem();
+    http.expectOne(`${environment.apiBaseUrl}/api/projects`).flush({
+      data: [
+        { id: 'disabled', name: 'Disabled board', default: true, is_enabled: false },
+        { id: 'enabled', name: 'Enabled board', default: false, is_enabled: true },
+      ],
+    });
+
+    http.expectOne(`${CANVAS_URL}/get-canvas-item?projectId=enabled`).flush({ data: [] });
+    http.expectOne(`${CANVAS_URL}/groups?projectId=enabled`).flush({ data: [], canEdit: true });
+    http.expectOne(`${CANVAS_URL}/connections?projectId=enabled`).flush({ data: [] });
+    http.expectNone(`${CANVAS_URL}/get-canvas-item?projectId=disabled`);
+    expect(component.whiteboards.map((board) => board.id)).toEqual(['enabled']);
+    expect(component.selectedWhiteboardId).toBe('enabled');
+  });
+
+  it('does not request a workspace when none are enabled', () => {
+    component.getCanvasItem();
+    http.expectOne(`${environment.apiBaseUrl}/api/projects`).flush({
+      data: [{ id: 'disabled', name: 'Disabled board', default: true, is_enabled: false }],
+    });
+
+    expect(component.whiteboards).toEqual([]);
+    expect(component.selectedWhiteboardId).toBe('');
+    expect(component.activeWhiteboard.id).toBe('');
+    expect(component.isReadOnly).toBe(true);
+    http.expectNone(`${CANVAS_URL}/get-canvas-item?projectId=`);
+    http.expectNone(`${CANVAS_URL}/groups?projectId=`);
+    http.expectNone(`${CANVAS_URL}/connections?projectId=`);
   });
 
   it.each([
@@ -294,9 +326,8 @@ describe('Workspace selection', () => {
     const initialX = item.x;
     const initialY = item.y;
     const target: HTMLElement = fixture.nativeElement.querySelector(selector);
-    const uploadInput: HTMLInputElement | null = fixture.nativeElement.querySelector(
-      'input[type="file"]',
-    );
+    const uploadInput: HTMLInputElement | null =
+      fixture.nativeElement.querySelector('input[type="file"]');
     const uploadClick = uploadInput && vi.spyOn(uploadInput, 'click');
     target.dispatchEvent(
       new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 60, clientY: 50 }),
@@ -1239,9 +1270,16 @@ describe('Workspace selection', () => {
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
 
-    fixture.nativeElement.querySelector('.text-item').dispatchEvent(
-      new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 60, clientY: 50 }),
-    );
+    fixture.nativeElement
+      .querySelector('.text-item')
+      .dispatchEvent(
+        new MouseEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 60,
+          clientY: 50,
+        }),
+      );
     document.dispatchEvent(pointer('pointermove', 80, 80));
     document.dispatchEvent(pointer('pointerup', 80, 80));
     await vi.waitFor(() => http.expectOne(`${CANVAS_URL}/groups/move`).flush({}));

@@ -41,6 +41,7 @@ export class CanvasController {
   ) {}
 
   @Post('save-canvas-item')
+  @UseGuards(SessionGuard)
   saveCanvasItem(@Body() body: any) {
     return this.canvasService.saveCanvasItem(body);
   }
@@ -62,6 +63,7 @@ export class CanvasController {
   }
 
   @Post('delete-canvas-item')
+  @UseGuards(SessionGuard)
   deleteCanvasItem(@Body() body: { id: string; type: string }) {
     return this.canvasService.deleteCanvasItem(body);
   }

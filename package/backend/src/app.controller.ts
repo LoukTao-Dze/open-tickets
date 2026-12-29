@@ -23,6 +23,7 @@ export class AppController {
   ) {}
 
   @Get('health')
+  @UseGuards(SessionGuard)
   getHealth() {
     return this.appService.getHealth();
   }
@@ -41,6 +42,7 @@ export class AppController {
   }
 
   @Post('upload-image/:id')
+  @UseGuards(SessionGuard)
   @UseInterceptors(FileInterceptor('imageBuffer'))
   uploadImageToDiscord(
     @Param('id') id: string,

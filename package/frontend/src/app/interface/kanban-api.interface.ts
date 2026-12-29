@@ -35,6 +35,7 @@ export interface KanbanProjectPayload {
   name: string;
   description?: string;
   isDefault?: boolean;
+  isEnabled?: boolean;
   priority?: string;
   deadline?: string;
   status?: string;

@@ -48,7 +48,6 @@ export class ProjectsComponent implements OnInit {
   saving = false;
   errorMessage = '';
   editingProjectId: string | null = null;
-  // Deny by default: stays read-only until the server confirms a non-guest role.
   isReadOnly = true;
 
   constructor(
@@ -103,6 +102,10 @@ export class ProjectsComponent implements OnInit {
     this.filter = filter;
   }
 
+  trackProjectById(_index: number, project: ProjectMenuItem): string {
+    return project.id;
+  }
+
   createProject(): void {
     this.submitted = true;
     if (this.projectForm.invalid) {
@@ -147,12 +150,13 @@ export class ProjectsComponent implements OnInit {
     this.editingProjectId = project.id;
     this.errorMessage = '';
     this.submitted = false;
-    this.projectForm.reset({
+    const status = this.normalizeProjectStatus(project.status);
+    this.projectForm.setValue({
       name: project.project_name,
       description: project.description,
-      priority: 'P1 - High',
-      deadline: '',
-      status: 'Planning',
+      priority: project.priority ?? '',
+      deadline: project.deadline,
+      status: status.charAt(0).toUpperCase() + status.slice(1),
     });
   }
 
@@ -173,6 +177,46 @@ export class ProjectsComponent implements OnInit {
           return;
         }
       });
+  }
+
+  toggleWorkspace(project: ProjectMenuItem): void {
+    const isEnabled = project.isEnabled === false;
+    const updateWorkspace = () => {
+      if (this.isReadOnly) {
+        this.setWorkspaceEnabled(project.id, isEnabled);
+        return;
+      }
+
+      this.errorMessage = '';
+      this.projectApi.updateProject(project.id, { isEnabled }).subscribe({
+        next: (updatedProject) => {
+          this.setWorkspaceEnabled(project.id, updatedProject.isEnabled ?? isEnabled);
+        },
+        error: () => this.handleProjectRequestError('update'),
+      });
+    };
+    this.saving = true;
+    this.confirmDialog
+      .confirm({
+        title: `${isEnabled ? 'Enable' : 'Disable'} workspace?`,
+        message: `${isEnabled ? 'Enable' : 'Disable'} ${project.project_name}? 
+        This will mark the workspace as ${isEnabled ? 'enabled' : 'disabled'}.`,
+        confirmText: isEnabled ? 'Enable' : 'Disable',
+        config: { confirmColor: 'warning' },
+      })
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          updateWorkspace();
+        }
+        this.saving = false;
+        this.cdr.markForCheck();
+      });
+  }
+
+  private setWorkspaceEnabled(projectId: string, isEnabled: boolean): void {
+    this.projects = this.projects.map((project) =>
+      project.id === projectId ? { ...project, isEnabled } : project,
+    );
   }
 
   deleteProject(project: ProjectMenuItem): void {
@@ -269,7 +313,7 @@ export class ProjectsComponent implements OnInit {
   private toMenuItem(project: KanbanProject, index: number, deadline = 'TBD'): ProjectMenuItem {
     const detail = PROJECT_DETAILS[project.project_name];
     if (detail) {
-      return { ...project, ...detail };
+      return { ...project, ...detail, isEnabled: project.isEnabled ?? true };
     }
     const initials = project.project_name
       .split(' ')
@@ -279,6 +323,7 @@ export class ProjectsComponent implements OnInit {
       .toUpperCase();
     return {
       ...project,
+      isEnabled: project.isEnabled ?? true,
       description:
         project.description ??
         'Operational project workspace for planning, delivery, and service coordination.',
