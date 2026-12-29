@@ -94,6 +94,7 @@ export interface WorkspaceProject {
   created_at: string;
   updated_at: string;
   default: boolean;
+  is_enabled: boolean;
 }
 
 export type CanvasConnectionAnchor = 'top' | 'right' | 'bottom' | 'left';

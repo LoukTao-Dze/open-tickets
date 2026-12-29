@@ -22,7 +22,7 @@ export class ProjectsService {
         .getClient()
         .from('projects')
         .select(
-          'id, name, description, is_default, created_at, updated_at, priority, deadline, status',
+          'id, name, description, is_default, is_enabled, created_at, updated_at, priority, deadline, status',
         )
         .order('name');
       if (error) {
@@ -147,12 +147,13 @@ export class ProjectsService {
           name: dto.name,
           description: dto.description ?? null,
           is_default: dto.isDefault ?? false,
+          is_enabled: dto.isEnabled ?? true,
           priority: dto.priority ?? null,
           deadline: dto.deadline ? new Date(dto.deadline).toISOString() : null,
           status: dto.status ?? 'Planning',
         })
         .select(
-          'id, name, description, is_default, created_at, updated_at, status, priority, deadline',
+          'id, name, description, is_default, is_enabled, created_at, updated_at, status, priority, deadline',
         )
         .single();
       if (error) {
@@ -172,6 +173,7 @@ export class ProjectsService {
     if (dto.name !== undefined) record.name = dto.name;
     if (dto.description !== undefined) record.description = dto.description;
     if (dto.isDefault !== undefined) record.is_default = dto.isDefault;
+    if (dto.isEnabled !== undefined) record.is_enabled = dto.isEnabled;
     if (dto.priority !== undefined) record.priority = dto.priority;
     if (dto.deadline !== undefined) record.deadline = dto.deadline;
     if (dto.status !== undefined) record.status = dto.status;
@@ -180,9 +182,11 @@ export class ProjectsService {
       throw new BadRequestException('Project update payload is required');
     }
     record.updated_at = new Date().toISOString();
-    record.deadline = dto.deadline
-      ? new Date(dto.deadline).toISOString()
-      : null;
+    if (dto.deadline !== undefined) {
+      record.deadline = dto.deadline
+        ? new Date(dto.deadline).toISOString()
+        : null;
+    }
 
     try {
       const { data, error } = await this.supabaseService
@@ -191,7 +195,7 @@ export class ProjectsService {
         .update(record)
         .eq('id', id)
         .select(
-          'id, name, description, is_default, created_at, updated_at, status, priority, deadline',
+          'id, name, description, is_default, is_enabled, created_at, updated_at, status, priority, deadline',
         )
         .single();
       if (error) {
@@ -284,6 +288,7 @@ export class ProjectsService {
       project_name: project.name,
       description: project.description,
       isDefault: project.is_default,
+      isEnabled: project.is_enabled,
       createdAt: project.created_at,
       updatedAt: project.updated_at,
       status: project.status,

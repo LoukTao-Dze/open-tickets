@@ -202,6 +202,11 @@ Migration 040 converts `is_complete` lanes to `complete`, maps the original
 `test-fail` lane to `fail` unless it was marked complete, and maps all other
 lanes to `todo`. It removes `is_complete` after migrating the values.
 
+Before deploying the workspace enable/disable control, apply
+[`legacy/041_project_workspace_activation.sql`](package/backend/src/supabase/migrations/legacy/041_project_workspace_activation.sql)
+after the existing migrations for both new and existing databases. All
+workspaces default to enabled.
+
 Before deploying, run
 [`legacy/024_manage_kanban_lanes.sql`](package/backend/src/supabase/migrations/legacy/024_manage_kanban_lanes.sql)
 once for an existing database. New databases use

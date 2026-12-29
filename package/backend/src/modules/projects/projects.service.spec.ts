@@ -14,6 +14,7 @@ describe('ProjectsService', () => {
     name: 'Project',
     description: null,
     is_default: false,
+    is_enabled: true,
     created_at: '2026-01-01',
     updated_at: '2026-01-02',
     status: 'Planning',
@@ -33,6 +34,41 @@ describe('ProjectsService', () => {
     }).compile();
 
     service = module.get<ProjectsService>(ProjectsService);
+  });
+
+  describe('updateProject', () => {
+    it('persists workspace disablement and returns the disabled value', async () => {
+      const existingProjectLookup = {
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () =>
+              Promise.resolve({ data: { id: 'p1' }, error: null }),
+          }),
+        }),
+      };
+      const select = jest.fn().mockReturnValue({
+        single: () =>
+          Promise.resolve({
+            data: { ...projectRow, is_enabled: false },
+            error: null,
+          }),
+      });
+      const eq = jest.fn().mockReturnValue({ select });
+      const update = jest.fn().mockReturnValue({ eq });
+      client.from
+        .mockReturnValueOnce(existingProjectLookup)
+        .mockReturnValueOnce({ update });
+
+      await expect(
+        service.updateProject('p1', { isEnabled: false }),
+      ).resolves.toMatchObject({
+        data: { id: 'p1', isEnabled: false },
+      });
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ is_enabled: false }),
+      );
+      expect(update.mock.calls[0][0]).not.toHaveProperty('deadline');
+    });
   });
 
   afterEach(() => {
@@ -58,6 +94,7 @@ describe('ProjectsService', () => {
             project_name: 'Project',
             description: null,
             isDefault: false,
+            isEnabled: true,
             createdAt: '2026-01-01',
             updatedAt: '2026-01-02',
             status: 'Planning',
@@ -100,6 +137,7 @@ describe('ProjectsService', () => {
         name: 'Project',
         description: null,
         is_default: false,
+        is_enabled: true,
         priority: null,
         deadline: null,
         status: 'Planning',

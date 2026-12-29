@@ -29,7 +29,7 @@ import {
   WorkspaceCanvasItem,
   WorkspaceGroup,
 } from '../../interface/workspace.interface';
-import { finalize, firstValueFrom, switchMap, map } from 'rxjs';
+import { finalize, firstValueFrom, switchMap, map, of } from 'rxjs';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { AuthService } from '../../services/auth.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -359,7 +359,7 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
       .getProjects()
       .pipe(
         switchMap((res) => {
-          const projects = res.data;
+          const projects = res.data.filter((project) => project.is_enabled === true);
           const whiteboards = projects
             .map((project) => ({
               id: project.id,
@@ -376,6 +376,15 @@ export class WorkspaceComponent implements OnDestroy, OnInit {
             )?.id ??
             projects[0]?.id ??
             '';
+          if (!selectedWhiteboardId) {
+            return of({
+              items: { data: [] as WorkspaceCanvasItem[] },
+              connections: { data: [] as CanvasConnection[] },
+              groups: { data: [] as WorkspaceGroup[], canEdit: false },
+              whiteboards,
+              selectedWhiteboardId,
+            });
+          }
           return this.workspaceService
             .getWorkspace(selectedWhiteboardId)
             .pipe(map((response) => ({ ...response, whiteboards, selectedWhiteboardId })));

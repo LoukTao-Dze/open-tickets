@@ -32,6 +32,16 @@
 
     @if (isWhiteboardMenuOpen) {
       <ul class="whiteboard-switcher-menu" role="listbox">
+        @if (!whiteboards.length) {
+          <li
+            class="whiteboard-switcher-option"
+            role="option"
+            aria-selected="false"
+            aria-disabled="true"
+          >
+            No enabled workspaces
+          </li>
+        }
         @for (board of whiteboards; track board.id) {
           <li
             class="whiteboard-switcher-option"
