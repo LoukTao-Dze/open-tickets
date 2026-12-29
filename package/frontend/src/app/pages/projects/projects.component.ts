@@ -191,6 +191,7 @@ export class ProjectsComponent implements OnInit {
       this.projectApi.updateProject(project.id, { isEnabled }).subscribe({
         next: (updatedProject) => {
           this.setWorkspaceEnabled(project.id, updatedProject.isEnabled ?? isEnabled);
+          this.cdr.markForCheck();
         },
         error: () => this.handleProjectRequestError('update'),
       });

@@ -155,7 +155,7 @@ describe('ProjectsComponent workspace activation', () => {
     });
     fixture.detectChanges();
 
-    fixture.componentInstance.toggleWorkspace(project);
+    fixture.nativeElement.querySelector('[aria-label="Disable workspace"]').click();
     const dialog = TestBed.inject(MatDialog).openDialogs[0];
     const closed = firstValueFrom(dialog.afterClosed());
     dialog.close(true);
