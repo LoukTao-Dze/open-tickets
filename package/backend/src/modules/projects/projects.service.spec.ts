@@ -15,6 +15,7 @@ describe('ProjectsService', () => {
     description: null,
     is_default: false,
     is_enabled: true,
+    is_archived: false,
     created_at: '2026-01-01',
     updated_at: '2026-01-02',
     status: 'Planning',
@@ -37,6 +38,57 @@ describe('ProjectsService', () => {
   });
 
   describe('updateProject', () => {
+    it.each([true, false])(
+      'persists archive flag %s and returns the saved value',
+      async (isArchived) => {
+        const existingProjectLookup = {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: () =>
+                Promise.resolve({ data: { id: 'p1' }, error: null }),
+            }),
+          }),
+        };
+        const select = jest.fn().mockReturnValue({
+          single: () =>
+            Promise.resolve({
+              data: { ...projectRow, is_archived: isArchived },
+              error: null,
+            }),
+        });
+        const eq = jest.fn().mockReturnValue({ select });
+        const update = jest.fn().mockReturnValue({ eq });
+        client.from
+          .mockReturnValueOnce(existingProjectLookup)
+          .mockReturnValueOnce({ update });
+
+        await expect(
+          service.updateProject('p1', { isArchived }),
+        ).resolves.toMatchObject({
+          data: { id: 'p1', isArchived },
+        });
+        expect(update).toHaveBeenCalledWith(
+          expect.objectContaining({ is_archived: isArchived }),
+        );
+        expect(eq).toHaveBeenCalledWith('id', 'p1');
+      },
+    );
+
+    it('does not update the archive flag when the project does not exist', async () => {
+      client.from.mockReturnValue({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () => Promise.resolve({ data: null, error: null }),
+          }),
+        }),
+      });
+
+      await expect(
+        service.updateProject('missing', { isArchived: true }),
+      ).rejects.toThrow(NotFoundException);
+      expect(client.from).toHaveBeenCalledTimes(1);
+    });
+
     it('persists workspace disablement and returns the disabled value', async () => {
       const existingProjectLookup = {
         select: () => ({
@@ -95,6 +147,7 @@ describe('ProjectsService', () => {
             description: null,
             isDefault: false,
             isEnabled: true,
+            isArchived: false,
             createdAt: '2026-01-01',
             updatedAt: '2026-01-02',
             status: 'Planning',

@@ -1,0 +1,46 @@
+<section class="archived-page">
+  <a class="back-link" routerLink="/projects">
+    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+    Back to projects
+  </a>
+  <h1>Archived Projects</h1>
+  <p class="intro">Most recently updated first. Unarchive a project to make it active again.</p>
+
+  @if (errorMessage()) {
+    <p class="error-message" role="alert">{{ errorMessage() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="state">Loading archived projects...</p>
+  } @else if (loadFailed()) {
+    <div class="state" role="alert">
+      <p>Unable to load archived projects.</p>
+      <button type="button" (click)="loadProjects()">Try again</button>
+    </div>
+  } @else if (!projects().length) {
+    <p class="state">No archived projects. Projects you archive will appear here.</p>
+  } @else {
+    <ul class="archive-list">
+      @for (project of projects(); track project.id) {
+        <li>
+          <div class="project-copy">
+            <h2>{{ project.project_name }}</h2>
+            @if (project.description) {
+              <p>{{ project.description }}</p>
+            }
+            <small>Archived {{ formatUpdatedAt(project.updatedAt) }}</small>
+          </div>
+          <button
+            type="button"
+            [attr.aria-label]="'Unarchive ' + project.project_name"
+            [disabled]="pendingId() !== null"
+            (click)="onUnarchiveProject(project)"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">unarchive</span>
+            {{ pendingId() === project.id ? 'Unarchiving...' : 'Unarchive' }}
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</section>

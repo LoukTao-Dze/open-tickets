@@ -29,6 +29,14 @@ export const routes: Routes = [
       import('./pages/projects/projects.component').then((m) => m.ProjectsComponent),
   },
   {
+    path: 'projects/archived',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/projects/archived-projects/archived-projects.component').then(
+        (m) => m.ArchivedProjectsComponent,
+      ),
+  },
+  {
     path: 'progress',
     canActivate: [authGuard],
     loadComponent: () =>

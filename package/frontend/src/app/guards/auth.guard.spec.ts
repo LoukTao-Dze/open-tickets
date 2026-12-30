@@ -95,6 +95,16 @@ describe('Auth guard routing', () => {
     expect(TestBed.inject(Router).url).toBe('/projects');
   });
 
+  it('applies the parent menu permission to sub-pages', async () => {
+    getSession.mockReturnValue(of({ user: { user_id: 'mock-user' } }));
+    const harness = await RouterTestingHarness.create('/projects/archived');
+    expect(TestBed.inject(Router).url).toBe('/projects/archived');
+    menus.set(['scenes']);
+    await harness.navigateByUrl('/kanban');
+    await harness.navigateByUrl('/projects/archived');
+    expect(TestBed.inject(Router).url).toBe('/scenes');
+  });
+
   it('uses Support when no main menu is permitted', async () => {
     getSession.mockReturnValue(of({ user: { user_id: 'mock-user' } }));
     menus.set([]);

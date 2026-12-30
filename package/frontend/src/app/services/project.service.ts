@@ -69,6 +69,14 @@ export class ProjectApiService {
       .pipe(map((response) => response.data));
   }
 
+  archiveProject(id: string, isArchive: boolean): Observable<KanbanProject> {
+    return this.httpClient
+      .patch<ApiResponse<KanbanProject>>(`${this.baseUrl}/${encodeURIComponent(id)}/archive`, {
+        is_archive: isArchive,
+      })
+      .pipe(map((response) => response.data));
+  }
+
   deleteProject(id: string): Observable<{ id: string }> {
     return this.httpClient
       .delete<ApiResponse<{ id: string }>>(`${this.baseUrl}/delete/${id}`)
