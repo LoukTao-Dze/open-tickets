@@ -35,6 +35,7 @@ export interface KanbanProject {
   description?: string | null;
   isDefault?: boolean;
   isEnabled?: boolean;
+  isArchived?: boolean;
   priority?: string;
   deadline?: string | null;
   status?: string;

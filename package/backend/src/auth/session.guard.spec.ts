@@ -30,6 +30,7 @@ describe('SessionGuard on mutation routes', () => {
   const routes = [
     { method: 'post', path: '/api/projects/projects', status: 201 },
     { method: 'put', path: `/api/projects/update/${id}`, status: 200 },
+    { method: 'patch', path: `/api/projects/${id}/archive`, status: 200 },
     { method: 'delete', path: `/api/projects/delete/${id}`, status: 200 },
     { method: 'post', path: '/api/canvas/save-canvas-item', status: 201 },
     { method: 'post', path: '/api/canvas/delete-canvas-item', status: 201 },
@@ -45,7 +46,12 @@ describe('SessionGuard on mutation routes', () => {
       providers: [
         SessionGuard,
         { provide: AuthService, useValue: auth },
-        { provide: ProjectAccessService, useValue: {} },
+        {
+          provide: ProjectAccessService,
+          useValue: {
+            assertProjectAccess: jest.fn().mockResolvedValue('edit'),
+          },
+        },
         { provide: SessionStore, useValue: {} },
         {
           provide: ProjectsService,
@@ -93,7 +99,7 @@ describe('SessionGuard on mutation routes', () => {
       await request(server)
         [method](path)
         .set('Cookie', `${SESSION_COOKIE}=${validSessionId}`)
-        .send({})
+        .send(path.endsWith('/archive') ? { is_archive: true } : {})
         .expect(status)
         .expect({ ok: true });
       expect(mutation).toHaveBeenCalledTimes(1);

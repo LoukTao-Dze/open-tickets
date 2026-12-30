@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { formatUpdatedAt, sortByLatestUpdate } from './project-time.util';
 import { KanbanProject } from '../../interface/kanban.interface';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { ProjectApiService } from '../../services/project.service';
@@ -10,6 +12,7 @@ import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-ov
 import type { ProjectFilter, ProjectMenuItem } from '../../interface/projects.interface';
 
 const GUEST_PROJECT_ID_PREFIX = 'guest-';
+const RECENT_ARCHIVED_LIMIT = 3;
 
 const PROJECT_DETAILS: Record<string, Omit<ProjectMenuItem, 'id' | 'project_name'>> = {
   'Database Migration Cluster': {
@@ -35,13 +38,15 @@ const PROJECT_DETAILS: Record<string, Omit<ProjectMenuItem, 'id' | 'project_name
 @Component({
   selector: 'app-projects',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LoadingOverlayComponent],
+  imports: [CommonModule, ReactiveFormsModule, LoadingOverlayComponent, RouterLink],
   templateUrl: './projects.component.html',
   styleUrl: './projects.component.scss',
 })
 export class ProjectsComponent implements OnInit {
   readonly projectForm;
+  readonly formatUpdatedAt = formatUpdatedAt;
   projects: ProjectMenuItem[] = [];
+  archivedProjects: ProjectMenuItem[] = [];
   filter: ProjectFilter = 'all';
   submitted = false;
   loading = true;
@@ -80,7 +85,10 @@ export class ProjectsComponent implements OnInit {
     this.loading = true;
     this.projectApi.getProjects().subscribe({
       next: (projects) => {
-        this.projects = projects.map((project, index) => this.toMenuItem(project, index));
+        const menuItems = projects.map((project, index) => this.toMenuItem(project, index));
+        this.projects = menuItems.filter((project) => !project.isArchived);
+        this.archivedProjects = menuItems.filter((project) => project.isArchived);
+        console.info('[DEBUGGER] ->> this.archivedProjects', this.archivedProjects);
         this.loading = false;
         this.cdr.markForCheck();
       },
@@ -96,6 +104,10 @@ export class ProjectsComponent implements OnInit {
     return this.filter === 'all'
       ? this.projects
       : this.projects.filter((p) => p.status === this.filter);
+  }
+
+  get recentArchivedProjects(): ProjectMenuItem[] {
+    return sortByLatestUpdate(this.archivedProjects).slice(0, RECENT_ARCHIVED_LIMIT);
   }
 
   setFilter(filter: ProjectFilter): void {
@@ -168,7 +180,7 @@ export class ProjectsComponent implements OnInit {
     this.confirmDialog
       .confirm({
         title: 'Archive project?',
-        message: `Really archive ${project.project_name}? This cannot be undone.`,
+        message: `Really archive ${project.project_name}?`,
         confirmText: 'Archive',
         config: { confirmColor: 'warning' },
       })
@@ -176,6 +188,63 @@ export class ProjectsComponent implements OnInit {
         if (!confirmed) {
           return;
         }
+
+        this.archiveProject(project, true);
+      });
+  }
+
+  archiveProject(project: ProjectMenuItem, isArchived: boolean): void {
+    this.saving = true;
+    this.errorMessage = '';
+    const action = isArchived ? 'archive' : 'unarchive';
+    this.projectApi.archiveProject(project.id, isArchived).subscribe({
+      next: (updatedProject) => {
+        if (updatedProject.isArchived !== isArchived) {
+          this.handleProjectRequestError(action);
+          this.cdr.markForCheck();
+          return;
+        }
+        if (isArchived) {
+          this.projects = this.projects.filter((item) => item.id !== project.id);
+          this.archivedProjects = [
+            { ...project, isArchived: true, updatedAt: updatedProject.updatedAt },
+            ...this.archivedProjects,
+          ];
+        } else {
+          this.archivedProjects = this.archivedProjects.filter((item) => item.id !== project.id);
+          this.projects = [
+            { ...project, isArchived: false, updatedAt: updatedProject.updatedAt },
+            ...this.projects,
+          ];
+        }
+
+        if (this.editingProjectId === project.id) {
+          this.resetForm();
+        }
+        this.saving = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.handleProjectRequestError(action);
+        this.cdr.markForCheck();
+      },
+    });
+    this.cdr.markForCheck();
+  }
+
+  onUnarchiveProject(project: ProjectMenuItem): void {
+    this.confirmDialog
+      .confirm({
+        title: 'Unarchive project?',
+        message: `Really unarchive ${project.project_name}?`,
+        confirmText: 'Unarchive',
+        config: { confirmColor: 'warning' },
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+        this.archiveProject(project, false);
       });
   }
 

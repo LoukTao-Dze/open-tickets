@@ -161,6 +161,17 @@ with only the unapplied files in
 These original migrations preserve the data conversion and upgrade steps.
 Back up the database before upgrading.
 
+### Project archiving
+
+Apply `baseline/012_project_archiving.sql` for a new database or
+`legacy/042_project_archiving.sql` for an existing database under
+`package/backend/src/supabase/migrations/` before deploying this API.
+Authenticated users with edit access can set or clear the archive flag with
+`PATCH /api/projects/:id/archive` and `{ "is_archive": true }` (or `false`).
+The existing `{ "isArchived": true }` payload is also accepted.
+Project responses include `isArchived` and continue to include archived projects;
+archiving does not delete them.
+
 The backend `.gitignore` excludes SQL files by default. The Kanban lane
 migrations below and the legacy canvas trigger fix have explicit exceptions so
 they are included in Git.

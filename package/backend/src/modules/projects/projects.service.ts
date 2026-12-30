@@ -22,7 +22,7 @@ export class ProjectsService {
         .getClient()
         .from('projects')
         .select(
-          'id, name, description, is_default, is_enabled, created_at, updated_at, priority, deadline, status',
+          'id, name, description, is_default, is_enabled, is_archived, created_at, updated_at, priority, deadline, status',
         )
         .order('name');
       if (error) {
@@ -153,7 +153,7 @@ export class ProjectsService {
           status: dto.status ?? 'Planning',
         })
         .select(
-          'id, name, description, is_default, is_enabled, created_at, updated_at, status, priority, deadline',
+          'id, name, description, is_default, is_enabled, is_archived, created_at, updated_at, status, priority, deadline',
         )
         .single();
       if (error) {
@@ -166,7 +166,10 @@ export class ProjectsService {
     }
   }
 
-  async updateProject(id: string, dto: UpdateProjectDto) {
+  async updateProject(
+    id: string,
+    dto: UpdateProjectDto & { isArchived?: boolean },
+  ) {
     await this.assertProjectExists(id);
 
     const record: Record<string, unknown> = {};
@@ -174,6 +177,7 @@ export class ProjectsService {
     if (dto.description !== undefined) record.description = dto.description;
     if (dto.isDefault !== undefined) record.is_default = dto.isDefault;
     if (dto.isEnabled !== undefined) record.is_enabled = dto.isEnabled;
+    if (dto.isArchived !== undefined) record.is_archived = dto.isArchived;
     if (dto.priority !== undefined) record.priority = dto.priority;
     if (dto.deadline !== undefined) record.deadline = dto.deadline;
     if (dto.status !== undefined) record.status = dto.status;
@@ -195,7 +199,7 @@ export class ProjectsService {
         .update(record)
         .eq('id', id)
         .select(
-          'id, name, description, is_default, is_enabled, created_at, updated_at, status, priority, deadline',
+          'id, name, description, is_default, is_enabled, is_archived, created_at, updated_at, status, priority, deadline',
         )
         .single();
       if (error) {
@@ -289,6 +293,7 @@ export class ProjectsService {
       description: project.description,
       isDefault: project.is_default,
       isEnabled: project.is_enabled,
+      isArchived: project.is_archived,
       createdAt: project.created_at,
       updatedAt: project.updated_at,
       status: project.status,

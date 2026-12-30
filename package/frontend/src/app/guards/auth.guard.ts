@@ -22,7 +22,9 @@ export const authGuard: CanActivateFn = async (route) => {
       if (error instanceof HttpErrorResponse && error.status === 401) throw error;
       console.error('Unable to load menu access.');
     }
-    const menu = MAIN_MENUS.find((item) => item.key === route.routeConfig?.path);
+    // Sub-pages (e.g. projects/archived) inherit the access rule of their parent menu.
+    const menuKey = route.routeConfig?.path?.split('/')[0];
+    const menu = MAIN_MENUS.find((item) => item.key === menuKey);
     if (!menu || menuAccess.menus().includes(menu.key)) return true;
     const firstAllowed = MAIN_MENUS.find((item) => menuAccess.menus().includes(item.key));
     return router.parseUrl(firstAllowed ? `/${firstAllowed.key}` : '/support');

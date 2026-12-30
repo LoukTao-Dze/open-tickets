@@ -107,6 +107,7 @@
               <h3>{{ project.project_name }}</h3>
               <b [class]="project.status">{{ project.status }}</b>
               <b class="disabled" *ngIf="project.isEnabled === false">Workspace disabled</b>
+              <b class="disabled" *ngIf="project.isArchived">Archived</b>
             </div>
             <p>{{ project.description }}</p>
             <small
@@ -141,7 +142,7 @@
               type="button"
               title="Archive project"
               (click)="onArchiveProject(project)"
-              [disabled]="saving"
+              [disabled]="saving || project.isArchived"
             >
               <span class="material-symbols-outlined">archive</span></button
             ><button
@@ -169,32 +170,28 @@
         <span class="material-symbols-outlined activity-icon">archive</span>
         <h2>Archived Projects</h2>
       </div>
-      <button class="audit-link" type="button">
-        View full audit log <span class="material-symbols-outlined">arrow_forward</span>
-      </button>
+      @if (archivedProjects.length > 3) {
+        <a class="audit-link" routerLink="/projects/archived">
+          View full audit log <span class="material-symbols-outlined">arrow_forward</span>
+        </a>
+      }
     </div>
     <div class="activity-list">
-      <div>
-        <span class="material-symbols-outlined">check_circle</span
-        ><span
-          ><strong>Prod Cluster us-east-1</strong
-          ><small>Deploy #4092 · 6 mins ago by @rivera</small></span
+      <div *ngFor="let project of recentArchivedProjects; trackBy: trackProjectById">
+        <span
+          ><strong>{{ project.project_name }}</strong
+          ><small>Archived · {{ formatUpdatedAt(project.updatedAt) }}</small></span
         >
-      </div>
-      <div>
-        <span class="material-symbols-outlined">sync</span
-        ><span
-          ><strong>Zero-Trust mTLS Rollout</strong
-          ><small>Staging Canary · 28 mins ago by @chen</small></span
+        <button
+          type="button"
+          [attr.aria-label]="'Unarchive ' + project.project_name"
+          (click)="onUnarchiveProject(project)"
+          [disabled]="saving"
         >
-      </div>
-      <div>
-        <span class="material-symbols-outlined">deployed_code</span
-        ><span
-          ><strong>Telemetry Agent 2.4.1</strong
-          ><small>EU Nodes Synced · 1 hr ago by @sre-bot</small></span
-        >
+          <span class="material-symbols-outlined cursor-pointer">unarchive</span>
+        </button>
       </div>
     </div>
+    <p class="empty-state" *ngIf="!loading && !archivedProjects.length">No archived projects.</p>
   </section>
 </section>

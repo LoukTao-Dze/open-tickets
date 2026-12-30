@@ -5,7 +5,12 @@ import { SessionGuard } from '../../auth/session.guard';
 import { EnumUserRole } from '../../auth/auth.dto';
 import { ProjectAccessService } from '../roles/project-access.service';
 import type { Request } from 'express';
-import { ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { UpdateProjectArchiveDto } from './dto/update-project-archive.dto';
 
 describe('ProjectsController', () => {
   let controller: ProjectsController;
@@ -149,6 +154,124 @@ describe('ProjectsController', () => {
     expect(projectsService.updateProject).toHaveBeenCalledWith('id', {
       name: 'New',
     });
+  });
+
+  it.each([true, false])(
+    'updates the archive flag to %s after checking edit access',
+    async (isArchived) => {
+      const request = { get: jest.fn().mockReturnValue(undefined) } as Request;
+      projectsService.updateProject.mockResolvedValue({ data: { isArchived } });
+
+      await expect(
+        controller.updateProjectArchive('p1', { isArchived }, session, request),
+      ).resolves.toEqual({ data: { isArchived } });
+      expect(projectAccess.assertProjectAccess).toHaveBeenCalledWith(
+        EnumUserRole.USER,
+        'p1',
+        'edit',
+      );
+      expect(projectsService.updateProject).toHaveBeenCalledWith('p1', {
+        isArchived,
+      });
+    },
+  );
+
+  it.each([true, false])(
+    'accepts is_archive %s and forwards it to the project update',
+    async (isArchived) => {
+      const request = { get: jest.fn().mockReturnValue(undefined) } as Request;
+      const pipe = new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      });
+      const body = await pipe.transform(
+        { is_archive: isArchived },
+        { type: 'body', metatype: UpdateProjectArchiveDto },
+      );
+      await controller.updateProjectArchive('p1', body, session, request);
+      expect(projectsService.updateProject).toHaveBeenCalledWith('p1', {
+        isArchived,
+      });
+    },
+  );
+
+  it.each([true, false])(
+    'continues to validate the existing isArchived payload %s',
+    async (isArchived) => {
+      const pipe = new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      });
+      await expect(
+        pipe.transform(
+          { isArchived },
+          { type: 'body', metatype: UpdateProjectArchiveDto },
+        ),
+      ).resolves.toMatchObject({ isArchived });
+    },
+  );
+
+  it('rejects conflicting archive flags', async () => {
+    const request = { get: jest.fn().mockReturnValue(undefined) } as Request;
+    await expect(
+      controller.updateProjectArchive(
+        'p1',
+        { is_archive: false, isArchived: true },
+        session,
+        request,
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(projectsService.updateProject).not.toHaveBeenCalled();
+  });
+
+  it('rejects archive updates without edit access or from an untrusted origin', async () => {
+    const request = { get: jest.fn().mockReturnValue(undefined) } as Request;
+    projectAccess.assertProjectAccess.mockRejectedValue(
+      new ForbiddenException(),
+    );
+    await expect(
+      controller.updateProjectArchive(
+        'p1',
+        { isArchived: true },
+        session,
+        request,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(projectsService.updateProject).not.toHaveBeenCalled();
+
+    request.get = jest.fn().mockReturnValue('https://untrusted.invalid');
+    await expect(
+      controller.updateProjectArchive(
+        'p1',
+        { isArchived: true },
+        session,
+        request,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(projectAccess.assertProjectAccess).toHaveBeenCalledTimes(1);
+    expect(projectsService.updateProject).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {},
+    { isArchived: null },
+    { isArchived: 'true' },
+    { isArchived: true, name: 'other' },
+    { is_archive: null },
+    { is_archive: 'false' },
+    { is_archive: true, isArchived: 'false' },
+    { is_archive: 'true', isArchived: false },
+  ])('rejects invalid archive payloads: %j', async (body) => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+    await expect(
+      pipe.transform(body, { type: 'body', metatype: UpdateProjectArchiveDto }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('should delegate deleteProject to the service', () => {

@@ -170,4 +170,282 @@ describe('ProjectsComponent workspace activation', () => {
     http.verify();
     fixture.destroy();
   });
+
+  it.each([true, false])(
+    'sends an archive request only when confirmation is %s',
+    async (confirmed) => {
+      await TestBed.configureTestingModule({
+        imports: [ProjectsComponent],
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: ConfirmDialogService, useValue: { confirm: () => of(confirmed) } },
+          { provide: AuthService, useValue: { cachedSession: { user: { role: 'admin' } } } },
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(ProjectsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/api/projects/get-projects`).flush({
+        data: [project],
+      });
+
+      fixture.componentInstance.onArchiveProject(project);
+      const url = `${environment.apiBaseUrl}/api/projects/project-1/archive`;
+      if (confirmed) {
+        const request = http.expectOne(url);
+        expect(request.request.method).toBe('PATCH');
+        expect(request.request.body).toEqual({ is_archive: true });
+        expect(fixture.componentInstance.saving).toBe(true);
+        const updatedAt = '2026-01-02T00:00:00Z';
+        request.flush({ data: { ...project, isArchived: true, updatedAt } });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.projects).toHaveLength(0);
+        expect(fixture.componentInstance.archivedProjects[0]).toMatchObject({
+          id: project.id,
+          isArchived: true,
+          updatedAt,
+        });
+        expect(fixture.nativeElement.querySelector('.activity-list strong').textContent).toBe(
+          project.project_name,
+        );
+      } else {
+        http.expectNone(url);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('No archived projects.');
+      }
+      expect(fixture.componentInstance.saving).toBe(false);
+      http.verify();
+      fixture.destroy();
+    },
+  );
+
+  it('shows an error and preserves the project when archiving fails', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
+        { provide: AuthService, useValue: { cachedSession: { user: { role: 'admin' } } } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/api/projects/get-projects`).flush({
+      data: [project],
+    });
+
+    fixture.componentInstance.onArchiveProject(project);
+    http
+      .expectOne(`${environment.apiBaseUrl}/api/projects/project-1/archive`)
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.projects[0].isArchived).toBeUndefined();
+    expect(fixture.componentInstance.saving).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Unable to archive the project');
+    http.verify();
+    fixture.destroy();
+  });
+
+  it.each([true, false])('sends the requested archive value %s', (isArchive) => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(ProjectApiService);
+    const http = TestBed.inject(HttpTestingController);
+
+    service.archiveProject(project.id, isArchive).subscribe();
+    const request = http.expectOne(`${environment.apiBaseUrl}/api/projects/project-1/archive`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ is_archive: isArchive });
+    request.flush({ data: { ...project, isArchived: isArchive } });
+    http.verify();
+  });
+
+  it('moves an unarchived project back to the active list after the request succeeds', async () => {
+    const archived = { ...project, isArchived: true };
+    const updatedAt = '2026-01-03T00:00:00Z';
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
+        { provide: AuthService, useValue: { cachedSession: { user: { role: 'admin' } } } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/api/projects/get-projects`).flush({
+      data: [archived],
+    });
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('[aria-label="Unarchive Workspace"]').click();
+    const request = http.expectOne(`${environment.apiBaseUrl}/api/projects/project-1/archive`);
+    expect(request.request.body).toEqual({ is_archive: false });
+    expect(fixture.componentInstance.archivedProjects).toHaveLength(1);
+    expect(fixture.componentInstance.projects).toHaveLength(0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-label="Unarchive Workspace"]').disabled).toBe(
+      true,
+    );
+
+    request.flush({ data: { ...archived, isArchived: false, updatedAt } });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.archivedProjects).toHaveLength(0);
+    expect(fixture.componentInstance.projects).toEqual([
+      expect.objectContaining({ id: project.id, isArchived: false, updatedAt }),
+    ]);
+    expect(fixture.nativeElement.querySelector('.project-item h3').textContent).toBe(
+      project.project_name,
+    );
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('keeps both lists unchanged and reports an error if unarchiving fails', async () => {
+    const archived = { ...project, isArchived: true };
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
+        { provide: AuthService, useValue: { cachedSession: { user: { role: 'admin' } } } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/api/projects/get-projects`).flush({
+      data: [archived],
+    });
+
+    fixture.componentInstance.onUnarchiveProject(fixture.componentInstance.archivedProjects[0]);
+    http
+      .expectOne(`${environment.apiBaseUrl}/api/projects/project-1/archive`)
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.projects).toHaveLength(0);
+    expect(fixture.componentInstance.archivedProjects).toHaveLength(1);
+    expect(fixture.componentInstance.saving).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Unable to unarchive the project');
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('does not move the project when the returned archive state does not match the request', async () => {
+    const archived = { ...project, isArchived: true };
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
+        { provide: AuthService, useValue: { cachedSession: { user: { role: 'admin' } } } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/api/projects/get-projects`).flush({
+      data: [archived],
+    });
+
+    fixture.componentInstance.onUnarchiveProject(fixture.componentInstance.archivedProjects[0]);
+    http.expectOne(`${environment.apiBaseUrl}/api/projects/project-1/archive`).flush({
+      data: archived,
+    });
+    expect(fixture.componentInstance.projects).toHaveLength(0);
+    expect(fixture.componentInstance.archivedProjects).toHaveLength(1);
+    expect(fixture.componentInstance.errorMessage).toBe(
+      'Unable to unarchive the project. Please try again.',
+    );
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('renders only archived projects returned by the API', async () => {
+    const archived = {
+      ...project,
+      id: 'archived-1',
+      project_name: 'Archived workspace',
+      isArchived: true,
+      updatedAt: '2026-01-02T00:00:00Z',
+    };
+    const now = new Date('2026-01-02T02:00:00Z').getTime();
+    const dateNow = vi.spyOn(Date, 'now').mockReturnValue(now);
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      providers: [
+        { provide: ProjectApiService, useValue: { getProjects: () => of([project, archived]) } },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(false) } },
+        { provide: AuthService, useValue: { cachedSession: { user: { role: 'admin' } } } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    const archiveList = fixture.nativeElement.querySelector('.activity-list');
+    expect(archiveList.querySelectorAll('div')).toHaveLength(1);
+    expect(archiveList.textContent).toContain('Archived workspace');
+    expect(archiveList.textContent).toContain('2 hours ago');
+    expect(fixture.componentInstance.projects.map((item) => item.id)).toEqual([project.id]);
+    dateNow.mockRestore();
+    fixture.destroy();
+  });
+
+  it('shows the three most recently updated archived projects', () => {
+    const { component } = createComponent(false);
+    const archived = (id: string, updatedAt?: string) => ({ ...project, id, updatedAt });
+    component.archivedProjects = [
+      archived('undated'),
+      archived('oldest', '2026-01-01T00:00:00Z'),
+      archived('newest', '2026-01-04T00:00:00Z'),
+      archived('third', '2026-01-02T00:00:00Z'),
+      archived('second', '2026-01-03T00:00:00Z'),
+    ];
+
+    expect(component.recentArchivedProjects.map((item) => item.id)).toEqual([
+      'newest',
+      'second',
+      'third',
+    ]);
+    expect(component.archivedProjects).toHaveLength(5);
+    expect(component.archivedProjects[0].id).toBe('undated');
+  });
+
+  it('formats updated time in minutes, hours, days, months and years', () => {
+    const { component } = createComponent(false);
+    const now = new Date('2026-12-29T00:00:00Z').getTime();
+    const dateNow = vi.spyOn(Date, 'now').mockReturnValue(now);
+    const day = 24 * 60 * 60 * 1000;
+    const cases: Array<[number, string]> = [
+      [0, 'few minute'],
+      [59_999, 'few minute'],
+      [-59_999, 'few minute'],
+      [60_000, '1 minute ago'],
+      [-60_000, 'in 1 minute'],
+      [5 * 60 * 1000, '5 minutes ago'],
+      [59 * 60 * 1000, '59 minutes ago'],
+      [60 * 60 * 1000, '1 hour ago'],
+      [2 * 60 * 60 * 1000, '2 hours ago'],
+      [24 * 60 * 60 * 1000, '1 day ago'],
+      [3 * day, '3 days ago'],
+      [62 * day, '2 months ago'],
+      [2 * 365.25 * day, '2 years ago'],
+      [-2 * 60 * 1000, 'in 2 minutes'],
+    ];
+    for (const [elapsed, expected] of cases) {
+      expect(component.formatUpdatedAt(new Date(now - elapsed).toISOString())).toBe(expected);
+    }
+    expect(component.formatUpdatedAt(undefined)).toBe('Update time unavailable');
+    expect(component.formatUpdatedAt('invalid')).toBe('Update time unavailable');
+    dateNow.mockRestore();
+  });
 });
