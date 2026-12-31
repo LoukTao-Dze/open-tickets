@@ -2,6 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthProfile, AuthService, AuthSession } from './auth.service';
+import { KanbanApiService } from './kanban-api.service';
+import { ProjectApiService } from './project.service';
+import { SceneService } from './scene.service';
 
 const SESSION: AuthSession = {
   user: { user_id: 'account-1', username: 'ticket-user', auth_provider: 'token', role: 'guest' },
@@ -106,6 +109,35 @@ describe('AuthService', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
   });
 
+  it('clears user-scoped API caches when the session ends', () => {
+    const auth = TestBed.inject(AuthService);
+    const projectApi = TestBed.inject(ProjectApiService);
+    const kanbanApi = TestBed.inject(KanbanApiService);
+    const sceneApi = TestBed.inject(SceneService);
+    const http = TestBed.inject(HttpTestingController);
+
+    projectApi.getProjects().subscribe();
+    http.expectOne('/api/projects/get-projects').flush({ data: [] });
+    kanbanApi.getBoard().subscribe();
+    http.expectOne('/api/kanban/board').flush({ data: [] });
+    sceneApi.list('project-1').subscribe();
+    http.expectOne('/api/projects/project-1/scenes').flush({
+      data: { scenes: [], suites: [], canEdit: true },
+    });
+
+    auth.logout().subscribe();
+    http.expectOne('/api/auth/logout').flush(null);
+
+    projectApi.getProjects().subscribe();
+    http.expectOne('/api/projects/get-projects').flush({ data: [] });
+    kanbanApi.getBoard().subscribe();
+    http.expectOne('/api/kanban/board').flush({ data: [] });
+    sceneApi.list('project-1').subscribe();
+    http.expectOne('/api/projects/project-1/scenes').flush({
+      data: { scenes: [], suites: [], canEdit: true },
+    });
+  });
+
   it('loads and updates the signed-in profile with credentials enabled', () => {
     const auth = TestBed.inject(AuthService);
     const http = TestBed.inject(HttpTestingController);
@@ -115,6 +147,9 @@ describe('AuthService', () => {
     expect(getRequest.request.withCredentials).toBe(true);
     getRequest.flush(PROFILE);
     expect(auth.profile()).toEqual(PROFILE);
+
+    auth.getProfile().subscribe();
+    http.expectNone('/api/auth/profile');
 
     const update = {
       firstName: 'Ada',
@@ -133,5 +168,7 @@ describe('AuthService', () => {
     auth.logout().subscribe();
     expect(auth.profile()).toBeNull();
     http.expectOne('/api/auth/logout').flush(null);
+    auth.getProfile().subscribe();
+    http.expectOne('/api/auth/profile').flush(PROFILE);
   });
 });

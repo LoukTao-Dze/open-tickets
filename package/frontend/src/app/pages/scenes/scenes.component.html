@@ -19,7 +19,7 @@
     <button
       type="button"
       *ngIf="!contextLocked"
-      (click)="projectId ? loadScenes() : loadProjects()"
+      (click)="projectId ? loadScenes(true) : loadProjects()"
     >
       Try again
     </button>
@@ -36,7 +36,7 @@
       <select
         id="scene-project"
         [(ngModel)]="projectId"
-        (ngModelChange)="loadScenes()"
+        (ngModelChange)="loadScenes(true)"
         [disabled]="contextLocked"
         (change)="onChangeProject($event)"
       >

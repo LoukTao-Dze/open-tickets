@@ -124,7 +124,7 @@ export class ScenesComponent implements OnInit {
   selectSuite(suiteId: string | null): void {
     if (this.contextLocked) return;
     if (suiteId === null) {
-      this.loadScenes();
+      this.loadScenes(true);
       return;
     }
     this.suiteId = suiteId;
@@ -179,13 +179,13 @@ export class ScenesComponent implements OnInit {
     sessionStorage.setItem('sceneProjectId', this.projectId);
   }
 
-  loadScenes(): void {
+  loadScenes(refresh = false): void {
     const projectId = this.projectId;
     if (!projectId) return;
     const sequence = ++this.loadSequence;
     this.resetScenes();
     this.scenesApi
-      .list(projectId)
+      .list(projectId, refresh)
       .pipe(
         finalize(() => {
           if (this.loadSequence === sequence) {

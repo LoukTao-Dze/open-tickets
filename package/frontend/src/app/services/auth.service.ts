@@ -2,17 +2,25 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { finalize, Observable, of, shareReplay, tap } from 'rxjs';
 import type { AuthProfile, AuthSession, ProfileUpdate } from '../interface/auth.interface';
+import { KanbanApiService } from './kanban-api.service';
+import { ProjectApiService } from './project.service';
+import { SceneService } from './scene.service';
 
 export type { AuthProfile, AuthSession, ProfileUpdate } from '../interface/auth.interface';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly kanbanApi = inject(KanbanApiService);
+  private readonly projectApi = inject(ProjectApiService);
+  private readonly sceneApi = inject(SceneService);
   // Same-origin path (proxied by the dev server / Vercel rewrite) keeps the session cookie first-party.
   private readonly baseUrl = '/api/auth';
 
   private sessionCache: AuthSession | null = null;
   private pendingSession: Observable<AuthSession> | null = null;
+  private pendingProfile: Observable<AuthProfile> | null = null;
+  private profileRequestVersion = 0;
   readonly sessionVersion = signal(0);
   readonly profile = signal<AuthProfile | null>(null);
 
@@ -62,6 +70,7 @@ export class AuthService {
       .get<AuthSession>(`${this.baseUrl}/session`, { withCredentials: true })
       .pipe(
         tap((session) => {
+          this.clearUserCaches();
           this.sessionCache = session;
           this.sessionVersion.update((version) => version + 1);
         }),
@@ -72,15 +81,36 @@ export class AuthService {
   }
 
   getProfile(): Observable<AuthProfile> {
-    return this.http
-      .get<AuthProfile>(`${this.baseUrl}/profile`, { withCredentials: true })
-      .pipe(tap((profile) => this.profile.set(profile)));
+    const profile = this.profile();
+    if (profile) return of(profile);
+
+    if (!this.pendingProfile) {
+      const requestVersion = this.profileRequestVersion;
+      this.pendingProfile = this.http
+        .get<AuthProfile>(`${this.baseUrl}/profile`, { withCredentials: true })
+        .pipe(
+          tap((profile) => {
+            if (requestVersion === this.profileRequestVersion) this.profile.set(profile);
+          }),
+          finalize(() => {
+            if (requestVersion === this.profileRequestVersion) this.pendingProfile = null;
+          }),
+          shareReplay(1),
+        );
+    }
+    return this.pendingProfile;
   }
 
   updateProfile(update: ProfileUpdate): Observable<AuthProfile> {
+    const requestVersion = ++this.profileRequestVersion;
+    this.pendingProfile = null;
     return this.http
       .put<AuthProfile>(`${this.baseUrl}/profile`, update, { withCredentials: true })
-      .pipe(tap((profile) => this.profile.set(profile)));
+      .pipe(
+        tap((profile) => {
+          if (requestVersion === this.profileRequestVersion) this.profile.set(profile);
+        }),
+      );
   }
 
   logout(): Observable<void> {
@@ -91,7 +121,16 @@ export class AuthService {
   private clearSession(): void {
     this.sessionCache = null;
     this.pendingSession = null;
-    this.profile.set(null);
+    this.clearUserCaches();
     this.sessionVersion.update((version) => version + 1);
+  }
+
+  private clearUserCaches(): void {
+    this.profileRequestVersion++;
+    this.pendingProfile = null;
+    this.profile.set(null);
+    this.projectApi.clearProjectsCache();
+    this.kanbanApi.clearCache();
+    this.sceneApi.clearCache();
   }
 }
